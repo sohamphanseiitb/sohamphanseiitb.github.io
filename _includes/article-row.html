@@ -1,0 +1,8 @@
+<li class="article-item" data-topic="{{ include.article.topic | escape }}">
+  <a class="article-row" href="{{ include.article.url | escape }}">
+    <span class="article-title">{{ include.article.title | escape }}</span>
+    <span class="article-topic">{{ include.article.topic }}</span>
+    <time datetime="{{ include.article.date }}">{{ include.article.date | date: "%b %Y" }}</time>
+    <span class="external-arrow" aria-hidden="true">↗</span>
+  </a>
+</li>

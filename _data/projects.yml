@@ -1,0 +1,61 @@
+- title: Battery State-of-Charge Estimation
+  category: State estimation
+  summary: Estimated lithium-ion battery charge under dynamic EV loads using a second-order equivalent circuit model.
+  detail: Implemented and compared extended, adaptive extended, unscented, Gauss–Hermite, and particle filters for real-time estimation.
+  tags: [Python, Kalman filters, Battery modeling]
+  links:
+    - label: View notebooks
+      url: https://github.com/sohamphanseiitb/Robotics-In-Python-Sensing-Perception-Planning-Control/tree/main/Battery_SOC_estimation
+
+- title: Adaptive UAV Fleet Dispatch
+  category: Autonomy research
+  summary: Built a real-time dispatch policy that balances delivery efficiency with exploration of uncertain operating conditions.
+  detail: Used a greedy Bayesian multi-armed bandit for adaptive exploration and built a Python framework to evaluate the policy and tune its hyperparameters.
+  tags: [Python, Multi-armed bandits, UAVs]
+  links:
+    - label: Read the AIAA paper
+      url: https://doi.org/10.2514/6.2024-1079
+
+- title: Driver Assistance & Safety
+  category: Automotive software
+  summary: Developed emergency braking, collision warnings, and Safe Stop arbitration at Magna International.
+  detail: Validated features through model-, software-, hardware-in-the-loop, and vehicle testing. Built a Python pipeline to measure stopping distance, false positives, and intervention timing across simulation runs.
+  tags: [C++, Simulink, CarMaker]
+  links:
+    - label: See experience
+      url: /experience/#magna-international-inc
+
+- title: Semiconductor Process Control
+  category: Advanced controls
+  summary: Built a Python and C++ framework to automate control-loop calibration and tuning across chamber families at Applied Materials.
+  detail: Integrated throttle valve and pressure controls across tool platforms and wrote embedded firmware for closed-loop control, flow estimation, and fault management.
+  tags: [Python, C++, Embedded C, STM32]
+  links:
+    - label: See experience
+      url: /experience/#applied-materials-inc
+
+- title: Robotics in Python
+  category: Open source
+  summary: Published Jupyter notebooks on sensing, perception, motion planning, and control.
+  detail: The repository covers state estimation, sensor fusion, reinforcement learning, and model predictive control.
+  tags: [Python, Jupyter, Robotics]
+  links:
+    - label: View on GitHub
+      url: https://github.com/sohamphanseiitb/Robotics-In-Python-Sensing-Perception-Planning-Control
+
+- title: Machine Learning & Perception
+  category: Computer vision
+  summary: Worked on monocular object detection in adverse weather, image stitching, and recurrent neural networks for source localization.
+  detail: Applied domain adaptation to foggy-weather detection and used recurrent models to localize sources in a convection–advection problem.
+  tags: [Python, Computer vision, Deep learning]
+  links:
+    - label: Object detection report
+      url: https://drive.google.com/file/d/1j1MHO7gD5xj1Z-PPEUOK2CWJ5p-3diMn/view?usp=sharing
+    - label: Source localization slides
+      url: https://docs.google.com/presentation/d/1A8yw4ZpLx8bu1BGrz5ojV4EmeRJ-_ulIQoMTFVYRKw8/edit?usp=sharing
+
+- title: IIT Bombay Student Satellite Program
+  category: Space systems
+  summary: Contributed to nanosatellite systems engineering and control during three years with the student satellite program.
+  detail: Worked on star-tracker subsystems for estimating spacecraft attitude in orbit.
+  tags: [Spacecraft, Attitude estimation, Systems engineering]

@@ -1,9 +1,16 @@
 main:
-  - title: "Education"
-    url: /education/
-  - title: "Experience"
-    url: /experience/
-  - title: "Projects"
+  - title: Overview
+    url: /
+    icon: "⌂"
+  - title: Projects
     url: /projects/
-  - title: "Publications"
+    icon: "◇"
+  - title: Writing
     url: /publications/
+    icon: "≡"
+  - title: Experience
+    url: /experience/
+    icon: "▤"
+  - title: Education
+    url: /education/
+    icon: "□"

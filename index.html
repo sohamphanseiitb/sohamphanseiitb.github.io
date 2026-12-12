@@ -1,0 +1,47 @@
+---
+layout: default
+---
+<section class="hero" aria-labelledby="intro-title">
+  <div class="hero-copy">
+    <p class="eyebrow"><span></span> Controls · Robotics · Autonomy</p>
+    <h1 id="intro-title">Soham Phanse<span>.</span></h1>
+    <p class="hero-description">I build software that helps physical systems sense, decide, and act. My work spans semiconductor controls, autonomous driving, and UAV fleet research.</p>
+    <div class="hero-actions">
+      <a class="button button-primary" href="{{ '/projects/' | relative_url }}">Explore projects <span aria-hidden="true">→</span></a>
+      <a class="button button-secondary" href="{{ '/publications/' | relative_url }}">Read my writing <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+  <div class="profile">
+    <div class="profile-photo"><img src="{{ site.author.avatar | relative_url }}" width="48" height="48" alt=""></div>
+    <div>
+      <p class="profile-company">Applied Materials</p>
+      <p class="profile-role">Systems Engineer II<br>Advanced Control</p>
+    </div>
+    <p class="profile-location">{{ site.author.location }}</p>
+  </div>
+</section>
+
+<section class="home-section" aria-labelledby="projects-title">
+  <div class="section-heading">
+    <h2 id="projects-title">Selected projects</h2>
+    <a class="text-link" href="{{ '/projects/' | relative_url }}">All projects <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="project-grid">
+    {% for project in site.data.projects limit: 3 %}
+      {% include project-card.html project=project %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="home-section" aria-labelledby="writing-title">
+  <div class="section-heading">
+    <h2 id="writing-title">Recent writing</h2>
+    <a class="text-link" href="{{ '/publications/' | relative_url }}">Writing archive <span aria-hidden="true">→</span></a>
+  </div>
+  <ul class="article-list">
+    {% assign articles = site.data.writing | sort: "date" | reverse %}
+    {% for article in articles limit: 3 %}
+      {% include article-row.html article=article %}
+    {% endfor %}
+  </ul>
+</section>

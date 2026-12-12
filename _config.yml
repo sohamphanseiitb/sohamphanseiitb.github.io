@@ -2,25 +2,26 @@
 locale: "en-US"
 title: "Soham Phanse"
 title_separator: "-"
-subtitle: "Space & Autonomy Geek | Software Engineer"
+subtitle: "Controls, Robotics & Autonomy"
 name: "Soham Phanse"
-description: "Personal website of Soham Phanse - Software Engineer at Applied Materials, specializing in Controls, Robotics, and Autonomy."
+description: "Soham Phanse builds control and autonomy software. Explore projects in state estimation, autonomous systems, and robotics, plus technical writing."
 url: "https://sohamphanseiitb.github.io"
 baseurl: ""
 repository: "sohamphanseiitb/sohamphanseiitb.github.io"
+resume: "/assets/SohamP_resume_latest.pdf"
 
 author:
   name: "Soham Phanse"
   avatar: "/assets/images/profile.jpg"
-  bio: "Software Engineer @ Applied Materials | IIT Bombay & UMichigan Alum"
+  email: "ssphanse@umich.edu"
   location: "Santa Clara, CA"
   links:
-    - label: "LinkedIn"
-      icon: "fab fa-fw fa-linkedin"
-      url: "https://www.linkedin.com/in/soham-phanse/"
     - label: "GitHub"
-      icon: "fab fa-fw fa-github"
       url: "https://github.com/sohamphanseiitb"
+    - label: "LinkedIn"
+      url: "https://www.linkedin.com/in/soham-phanse/"
+    - label: "Medium"
+      url: "https://medium.com/@soham.phanse"
 
 theme: minima
 
@@ -36,17 +37,6 @@ defaults:
       type: pages
     values:
       layout: single
-      author_profile: true
-
-navigation:
-  - title: "Education"
-    url: /education/
-  - title: "Experience"
-    url: /experience/
-  - title: "Projects"
-    url: /projects/
-  - title: "Publications"
-    url: /publications/
 
 markdown: kramdown
 highlighter: rouge

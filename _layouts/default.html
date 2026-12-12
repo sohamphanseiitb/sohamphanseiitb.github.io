@@ -1,34 +1,60 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{% if page.title %}{{ page.title }} | {% endif %}{{ site.title }}</title>
-    <meta name="description" content="{{ page.excerpt | default: site.description | strip_html | strip_newlines }}" />
-    <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% if page.title %}{{ page.title | escape }} · {% endif %}{{ site.title | escape }}</title>
+    <meta name="description" content="{{ page.excerpt | default: site.description | strip_html | normalize_whitespace | escape }}">
+    <link rel="canonical" href="{{ page.url | absolute_url }}">
+    <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}">
   </head>
   <body>
-    <header class="site-header">
-      <div class="container header-inner">
-        <a class="site-title" href="{{ '/' | relative_url }}">{{ site.title }}</a>
-        <nav class="site-nav" aria-label="Main navigation">
-          {% for item in site.navigation %}
-            <a href="{{ item.url | relative_url }}">{{ item.title }}</a>
-          {% endfor %}
-        </nav>
-      </div>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="topbar">
+      <a class="wordmark" href="{{ '/' | relative_url }}">
+        <span class="wordmark-icon" aria-hidden="true">›_</span>
+        {{ site.title }}
+      </a>
+      <div class="topbar-path"><span aria-hidden="true">~/</span> {{ page.title | default: 'Overview' }}</div>
+      <a class="topbar-resume" href="{{ site.resume | relative_url }}">Résumé <span aria-hidden="true">↗</span></a>
     </header>
 
-    <main class="container layout">
+    <div class="workspace">
       <aside class="sidebar">
-        <img class="avatar" src="{{ site.author.avatar | relative_url }}" alt="{{ site.author.name }}" />
-        <h2>{{ site.author.name }}</h2>
-        <p>{{ site.author.bio }}</p>
-        <p>{{ site.author.location }}</p>
+        <nav aria-label="Main navigation">
+          <p class="nav-label">Workspace</p>
+          <ul class="nav-list">
+            {% for item in site.data.navigation.main %}
+              <li>
+                <a href="{{ item.url | relative_url }}"{% if page.url == item.url %} aria-current="page"{% endif %}>
+                  <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>{{ item.title }}
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </nav>
+        <div class="sidebar-links">
+          <p class="nav-label">Elsewhere</p>
+          <ul class="nav-list">
+            {% for item in site.author.links %}
+              <li><a href="{{ item.url }}">{{ item.label }}<span class="external-arrow" aria-hidden="true">↗</span></a></li>
+            {% endfor %}
+          </ul>
+        </div>
       </aside>
-      <article class="content-card">
+
+      <main class="main-content" id="main" tabindex="-1">
         {{ content }}
-      </article>
-    </main>
+        <footer class="site-footer">
+          <span>{{ site.title }}</span>
+          <div class="mobile-social">
+            {% for item in site.author.links %}
+              <a href="{{ item.url }}">{{ item.label }} <span aria-hidden="true">↗</span></a>
+            {% endfor %}
+          </div>
+          <a href="mailto:{{ site.author.email }}">Get in touch <span aria-hidden="true">↗</span></a>
+        </footer>
+      </main>
+    </div>
   </body>
 </html>

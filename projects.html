@@ -1,0 +1,18 @@
+---
+layout: default
+title: Projects
+permalink: /projects/
+excerpt: "Projects in controls, state estimation, autonomy, perception, and space systems."
+---
+<div class="page-heading">
+  <h1>Projects</h1>
+  <p>Control, estimation, and autonomy work across semiconductors, vehicles, and robots.</p>
+</div>
+
+<section aria-label="Project portfolio">
+  <div class="project-grid project-grid-full">
+    {% for project in site.data.projects %}
+      {% include project-card.html project=project full=true %}
+    {% endfor %}
+  </div>
+</section>
