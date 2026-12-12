@@ -1,4 +1,11 @@
 source "https://rubygems.org"
 
-gem "github-pages", group: :jekyll_plugins
+gem "jekyll", "~> 4.3.3"
+gem "minima", "~> 2.5"
 gem "webrick", "~> 1.9"
+
+group :jekyll_plugins do
+  gem "jekyll-feed", "~> 0.17"
+  gem "jekyll-gist", "~> 1.5"
+  gem "jekyll-sitemap", "~> 1.4"
+end
