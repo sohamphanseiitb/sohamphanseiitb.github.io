@@ -25,15 +25,6 @@
     - label: See experience
       url: /experience/#magna-international-inc
 
-- title: Semiconductor Process Control
-  category: Advanced controls
-  summary: Built a Python and C++ framework to automate control-loop calibration and tuning across chamber families at Applied Materials.
-  detail: Integrated throttle valve and pressure controls across tool platforms and wrote embedded firmware for closed-loop control, flow estimation, and fault management.
-  tags: [Python, C++, Embedded C, STM32]
-  links:
-    - label: See experience
-      url: /experience/#applied-materials-inc
-
 - title: Robotics in Python
   category: Open source
   summary: Published Jupyter notebooks on sensing, perception, motion planning, and control.
