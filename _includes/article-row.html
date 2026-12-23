@@ -1,5 +1,6 @@
 {% assign destination = include.article.url | relative_url %}
-<li class="article-item" data-topic="{{ include.article.topic | escape }}" data-summary="{{ include.article.summary | escape }}">
+{% assign summary = include.article.summary | default: include.article.excerpt | strip_html | normalize_whitespace %}
+<li class="article-item" data-topic="{{ include.article.topic | escape }}" data-summary="{{ summary | escape }}">
   <a class="article-row" href="{{ destination | escape }}">
     <span class="article-title">{{ include.article.title | escape }}</span>
     <span class="article-topic">{{ include.article.topic }}</span>

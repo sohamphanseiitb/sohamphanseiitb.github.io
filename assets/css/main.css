@@ -102,7 +102,7 @@ a:focus-visible, input:focus-visible, select:focus-visible {
   grid-template-columns: minmax(0, 1fr) 10rem;
   align-items: center;
   gap: 1.8rem;
-  padding: clamp(2.5rem, 7vw, 4.75rem) 0 2.75rem;
+  padding: clamp(2.1rem, 5vw, 3.2rem) 0 2.1rem;
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -119,6 +119,9 @@ a:focus-visible, input:focus-visible, select:focus-visible {
   letter-spacing: -0.055em;
   overflow-wrap: break-word;
 }
+
+.blog-intro h1 { font-size: clamp(2.1rem, 4.15vw, 3rem); }
+.post-header h1 { font-size: clamp(2rem, 3.8vw, 2.85rem); }
 
 .blog-intro p:not(.eyebrow), .page-heading > p {
   max-width: 38rem;
@@ -264,7 +267,7 @@ a:focus-visible, input:focus-visible, select:focus-visible {
 .topic-group { margin-bottom: 2.4rem; }
 
 .post-header {
-  padding: clamp(2.2rem, 6vw, 4rem) 0 1.5rem;
+  padding: clamp(2rem, 5vw, 3rem) 0 1.3rem;
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -282,8 +285,8 @@ a:focus-visible, input:focus-visible, select:focus-visible {
   font-size: 0.88rem;
 }
 
-.post-toc h2 { font-size: 1rem; margin: 0 0 0.5rem; }
-.post-toc ol { margin: 0; padding-left: 1.2rem; }
+.post-toc summary { font-size: 1rem; font-weight: 650; cursor: pointer; }
+.post-toc ol { margin: 0.65rem 0 0; padding-left: 1.2rem; }
 .post-toc li { margin: 0.2rem 0; }
 .post-toc .toc-subheading { margin-left: 0.75rem; }
 .post-toc a { text-decoration: none; color: var(--accent); }
