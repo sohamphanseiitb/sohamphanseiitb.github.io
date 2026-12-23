@@ -279,11 +279,11 @@ eta: Kalman gain
 
     plt.tight_layout(rect=[<span class="hljs-number">0</span>, <span class="hljs-number">0</span>, <span class="hljs-number">1</span>, <span class="hljs-number">0.95</span>])
     plt.show()</code></pre>
-<figure id="43e2"><img alt="Figure 2 from Kalman Filters Explained in Python: Part 6: Particle Filter with Kalman Proposals" decoding="async" height="495" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*_1zs2EW_PikrLbfmCh35PA.png" width="1490"/></figure>
+<figure id="43e2"><img alt="Figure 2 from Kalman Filters Explained in Python: Part 6: Particle Filter with Kalman Proposals" decoding="async" height="266" loading="lazy" src="/assets/posts/b33ef78cba0bb000.png" width="800"/></figure>
 <p id="b076">Here’s an interesting thing; the figure below shows how the particle population behaves. Its the particle distribution, with snapshots at different time instants. You can see with time, the particles converge eventually, and the distribution becomes heavily skewed. The width of the 2D distribution along each axis, can be attributed to the process covariance matrix, and specially the diagonal terms, which are directly proportional to the variance in each state.</p>
-<figure id="2563"><img alt="Figure 3 from Kalman Filters Explained in Python: Part 6: Particle Filter with Kalman Proposals" decoding="async" height="299" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*S-sGzUkFOjs7dtel3H8bQw.png" width="1489"/></figure>
+<figure id="2563"><img alt="Figure 3 from Kalman Filters Explained in Python: Part 6: Particle Filter with Kalman Proposals" decoding="async" height="161" loading="lazy" src="/assets/posts/c8b04a29a89e7d52.png" width="800"/></figure>
 <p id="1fe4">If you plot the individual distributions of each state, for the particle population as a whole:</p>
-<figure id="fb04"><img alt="Figure 4 from Kalman Filters Explained in Python: Part 6: Particle Filter with Kalman Proposals" decoding="async" height="299" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*payFrazjYBI7sDP3TkRz8A.png" width="1489"/></figure>
+<figure id="fb04"><img alt="Figure 4 from Kalman Filters Explained in Python: Part 6: Particle Filter with Kalman Proposals" decoding="async" height="161" loading="lazy" src="/assets/posts/4084c7aa8a085350.png" width="800"/></figure>
 <p id="e796">If the non-diagonal elements are zero, then you will find that both the states are independent, and have zero covariance, and essentially are 2 independent distributions. However, matrices with non-zero non-diagonal elements, will make sure that these states are co-related.</p>
 <hr/>
 <p id="9e6b">Folks, that’s all from my side! I have tried to keep this story concise, because I have already discussed Particle filtering at great length in my earlier story, and I wanted to keep this one purely for introducing the EKF as a proposal instead of system dynamics.</p>

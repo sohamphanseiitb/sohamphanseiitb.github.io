@@ -12,7 +12,7 @@ render_with_liquid: false
 permalink: /posts/canny-edge-detection-in-python/
 ---
 
-<figure id="afbc"><img alt="" decoding="async" height="405" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*WKhUZXn-KkZ_JN-3iB83rQ.jpeg" width="720"/><figcaption>Image Courtesy: <a href="https://online.stanford.edu/courses/cs231n-deep-learning-computer-vision">https://online.stanford.edu/courses/cs231n-deep-learning-computer-vision</a></figcaption></figure>
+<figure id="afbc"><img alt="" decoding="async" height="405" loading="lazy" src="/assets/posts/40934027a6d3aeb6.jpg" width="720"/><figcaption>Image Courtesy: <a href="https://online.stanford.edu/courses/cs231n-deep-learning-computer-vision">https://online.stanford.edu/courses/cs231n-deep-learning-computer-vision</a></figcaption></figure>
 <p id="cbfd"><span>In</span> the realm of computer vision, image processing plays a fundamental role. It leverages techniques from linear algebra, essentially manipulating images as matrices, to extract meaningful information. A crucial step within this domain is feature extraction, where we identify and isolate key characteristics from the image data. This paves the way for higher-level tasks like object recognition or image classification. Today, we’ll delve into a specific feature extraction technique: <strong>edge detection</strong>. We’ll explore the <a href="https://en.wikipedia.org/wiki/Canny_edge_detector">Canny edge detection algorithm</a>, a widely used method, and implement it using Python code to gain hands-on experience. Why wait, lets get started!</p>
 <p id="f5fa">Images come in various formats like RGB, storing color information in separate channels. But for image processing tasks, color can be a distraction. Grayscale conversion discards color, transforming the image to a single channel of brightness values. This reduces data, improves processing efficiency, and emphasizes key features like edges and shapes by removing color variations.</p>
 <p id="ace5">We will be using the following image for our example:</p>
@@ -50,7 +50,7 @@ Output: Single image, dtype: numpy array
 <ul><li id="aebe"><strong>Compute image gradients</strong>: Determine the rate of intensity change in both horizontal and vertical directions to find edges’ directions.</li><li id="a2ff"><strong>Compute gradient magnitude</strong>: Combine the horizontal and vertical gradients to find the overall magnitude of the gradient at each pixel, indicating the strength of edges.</li><li id="fb52"><strong>Compute the gradient orientation</strong>: Determine the argument of the gradient at each pixel, indicating the direction of the edges.</li><li id="9ced"><strong>Perform non-maximal suppression</strong>: Suppress non-maximum gradient values to maintain only local maxima, preserving thin edges.</li><li id="5293"><strong>Perform thresholding and hysteresis</strong>: Apply thresholds to categorize pixels as strong, weak, or non-edges, followed by hysteresis to connect weak edge pixels to strong ones for better edge continuity and resolution.</li></ul>
 <h2 id="64c0">Task 1 : Convolution Operation</h2>
 <p id="459f">The image convolution operation is one of the most fundamental strategies needed to implement each of the above steps. A convolution operation between an image of size M × N and a kernel of size m × n results into an image with (M — m +1) × (N — n + 1). The mathematical operation is defined as follows:</p>
-<figure id="702d"><img alt="Figure 4 from Computer Vision Explained in Python: Part 1: Canny Edge Detection" decoding="async" height="58" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*j0JFtMQF3tElc06csl9xUg.png" width="373"/></figure>
+<figure id="702d"><img alt="Figure 4 from Computer Vision Explained in Python: Part 1: Canny Edge Detection" decoding="async" height="58" loading="lazy" src="/assets/posts/4de7383a4c513f22.png" width="373"/></figure>
 <p id="ec6b">where O(i, j) is the resultant image, I(i, j) is the test image and K(k, l) is the kernel.</p>
 <pre id="de07"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">conv</span>(<span class="hljs-params">im, kernel</span>):
 
@@ -93,7 +93,7 @@ ax1.set_title(<span class="hljs-string">'Original Image'</span>)
 ax2.imshow(gaussblur_img, cmap=<span class="hljs-string">'gray'</span>)
 <span class="hljs-comment">#plt.title('Original Image');</span>
 ax2.set_title(<span class="hljs-string">'Blurred image'</span>);</code></pre>
-<figure id="be16"><img alt="" decoding="async" height="434" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*j3NO2vaVxd_Cp4Ta68wI7g.png" width="625"/><figcaption><strong>Left: Original Image, Right: Blurred Image after filter application</strong></figcaption></figure>
+<figure id="be16"><img alt="" decoding="async" height="434" loading="lazy" src="/assets/posts/34ac7f156f8134e1.png" width="625"/><figcaption><strong>Left: Original Image, Right: Blurred Image after filter application</strong></figcaption></figure>
 <h2 id="1d97">Task 2 : Calculate image gradients</h2>
 <p id="9f86">Calculating gradients is just applying the ‘<strong>sobel’</strong> filters for computing x and y gradients.</p>
 <pre id="5007"><code class="language-python"><span class="hljs-comment"># define the x gradient calculation sobel filter</span>
@@ -134,7 +134,7 @@ gms = np.shape(grad_magnitude_data[<span class="hljs-number">0</span>])
 
 plt.imshow(grad_magnitude_data[<span class="hljs-number">0</span>], cmap=<span class="hljs-string">'gray'</span>)
 plt.title(<span class="hljs-string">'Gradient Magnitude'</span>);</code></pre>
-<figure id="b63e"><img alt="" decoding="async" height="435" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*libvvck4uTuNgvkVGVT-YQ.png" width="301"/><figcaption><strong>Gradient Magnitude with the Euclidean norm</strong></figcaption></figure>
+<figure id="b63e"><img alt="" decoding="async" height="435" loading="lazy" src="/assets/posts/a8a216dab80ad958.png" width="301"/><figcaption><strong>Gradient Magnitude with the Euclidean norm</strong></figcaption></figure>
 <h2 id="dab1">Task 4: Calculate gradient orientation</h2>
 <p id="24fc">Calculate the argument of the gradient, using the ‘<strong>atan</strong>’ function, and round them off to principal directions. By principal directions, we mean the a set of reference directions — it can be 8, where the arguments of these references will be: 0, 45, 90, 135, 180, 225, 270, 315. The number of directions can be tuned according to required accuracy and computational ease.</p>
 <pre id="8b94"><code class="language-python"><span class="hljs-string">'''
@@ -262,7 +262,7 @@ ax[1].set_title(<span class="hljs-string">'Rounding off'</span>);</code></pre>
 
 plt.imshow(grad_mag_nonmax_suppressed, cmap=<span class="hljs-string">'gray'</span>)
 plt.title(<span class="hljs-string">'Non Maximum Suppression'</span>);</code></pre>
-<figure id="130e"><img alt="" decoding="async" height="435" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*avLIHmYPnQSGq4Icll7nOQ.png" width="301"/><figcaption><strong>Non-maximum suppressed image</strong></figcaption></figure>
+<figure id="130e"><img alt="" decoding="async" height="435" loading="lazy" src="/assets/posts/74cce06ddf25d644.png" width="301"/><figcaption><strong>Non-maximum suppressed image</strong></figcaption></figure>
 <h2 id="f8a5">Task 6: Image Thresholding</h2>
 <p id="d9e6">Now, even if after non-maximum suppression, we have extracted edges out of the images, we still have some noise in the image. Hence we use the concept of Double Thresholding. In this we have 2 threshold values of gradient magnitudes.</p>
 <ul><li id="906e">High Threshold : <strong>H</strong></li><li id="94a7">Low threshold : <strong>L</strong></li></ul>
@@ -316,7 +316,7 @@ Output:
 <span class="hljs-comment"># Show results here</span>
 plt.imshow(heli_threshold_data_img, cmap=<span class="hljs-string">'gray'</span>)
 plt.title(<span class="hljs-string">'Edge Detection through Non maximum Suppresion and Thresholding'</span>);</code></pre>
-<figure id="bf36"><img alt="" decoding="async" height="418" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*rSQO86BeSKLK8aQ92PQ8XA.png" width="301"/><figcaption><strong>Image processed after double thresholding</strong></figcaption></figure>
+<figure id="bf36"><img alt="" decoding="async" height="418" loading="lazy" src="/assets/posts/c20f249e4fb283d9.png" width="301"/><figcaption><strong>Image processed after double thresholding</strong></figcaption></figure>
 <h2 id="daff">Task 7: Hysteresis</h2>
 <p id="e391">Hysteresis in edge detection is a technique used to refine edge detection results by considering pixel connectivity. It works by identifying weak edge pixels (between low and high thresholds) and promoting them to strong edges if they are connected to other strong edge pixels. This approach helps to preserve genuine edges while suppressing noise, thereby improving edge continuity and overall resolution in image analysis.</p>
 <pre id="e787"><code class="language-python"><span class="hljs-comment"># note: some code here has been generated by AI</span>

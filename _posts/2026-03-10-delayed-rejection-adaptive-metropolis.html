@@ -12,7 +12,7 @@ render_with_liquid: false
 permalink: /posts/delayed-rejection-adaptive-metropolis/
 ---
 
-<figure id="4ead"><img alt="" decoding="async" height="1084" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*ypeYFJ47odj1rp0rdByUZQ.png" width="1659"/><figcaption>Bayesian Inference: Prior uncertainty resolved using data into Posterior Knowledge; Created by Gemini 3</figcaption></figure>
+<figure id="4ead"><img alt="" decoding="async" height="523" loading="lazy" src="/assets/posts/af84c94a173c9ec9.png" width="800"/><figcaption>Bayesian Inference: Prior uncertainty resolved using data into Posterior Knowledge; Created by Gemini 3</figcaption></figure>
 <p id="7896">In the ongoing series on Bayesian inference algorithms, we will take a look at the final variant of the Metropolis Algorithms — known as the delayed rejection. In this story, we will combine 2 variants, Delayed Rejection and Adaptive Metropolis algorithms — which might provide better performance over the normal variants (in the Peskun [See: Peskun, P.H. (1973) Optimum Monte Carlo sampling using Markov chains, Biometrika, 60, 607–612.] sense).</p>
 <p id="c8f3">A great resource for studying this algorithm in further depth is <a href="https://www.dss.uniroma1.it/RePec/mtn/articoli/2001-LIX-3_4-16.pdf">Mira, 2001 etal</a>. The present story is inspired and derived from this key paper, and from the course notes on State Estimation from Prof. Alex Gorodetsky, which I attended in the Fall of 2024 at the University of Michigan Ann Arbor.</p>
 <h3 id="9633">Delayed Rejection</h3>
@@ -179,7 +179,7 @@ ax.set_title(<span class="hljs-string">'Delayed Rejection Adaptive Metropolis Ha
 ax.set_xlabel(<span class="hljs-string">'x1'</span>)
 ax.set_ylabel(<span class="hljs-string">'x2'</span>)
 plt.show()</code></pre>
-<figure id="e61a"><img alt="" decoding="async" height="855" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*QAees1VkaWTpAzjNzf_HKw.png" width="853"/><figcaption>Estimated Banana Distribution using Delayed Rejection Adaptive Metropolis Hastings</figcaption></figure>
+<figure id="e61a"><img alt="" decoding="async" height="802" loading="lazy" src="/assets/posts/b7c820448c750baa.png" width="800"/><figcaption>Estimated Banana Distribution using Delayed Rejection Adaptive Metropolis Hastings</figcaption></figure>
 <hr/>
 <p id="29ce">Alright! That was all in this story — we will further explore the Metropolis Hastings family of algorithms. We have Delayed Rejection — another variant of the MH family, and a combined variant where Delayed Rejection is coupled with adaptation. I know this is a bit difficult and daunting, but I will try my best to explain stuff to the best of my ability.</p>
 <blockquote id="f724"><em>If this technical deep-dive helped you solve a problem, consider supporting my work via </em><a href="http://paypal.me/SohamPhanse"><em>Paypal</em></a><em>. It helps me keep these guides ad-free!</em></blockquote>

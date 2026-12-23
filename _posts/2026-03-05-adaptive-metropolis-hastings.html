@@ -194,7 +194,7 @@ ax.set_xlabel(<span class="hljs-string">'x1'</span>)
 ax.set_ylabel(<span class="hljs-string">'x2'</span>)
 plt.show()</code></pre>
 <p id="21fa">Here’s a plot we have of the estimated banana distribution</p>
-<figure id="3bfb"><img alt="" decoding="async" height="855" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*e549E8gYv-GLFq5XDuKU2A.png" width="866"/><figcaption>Estimated Banana Distribution using Adaptive Metropolis Hastings</figcaption></figure>
+<figure id="3bfb"><img alt="" decoding="async" height="790" loading="lazy" src="/assets/posts/2fa35a82a1a4da25.png" width="800"/><figcaption>Estimated Banana Distribution using Adaptive Metropolis Hastings</figcaption></figure>
 <p id="2ae7">Let’s plot the marginals (basically dissect the banana distribution in the x and y plane) to see how their transverse sections look.</p>
 <figure id="279d"><img alt="" decoding="async" height="799" loading="lazy" src="/assets/posts/e85604e86ca481e2.png" width="800"/><figcaption>1D and 2D marginals for the Adaptive MH chain Banana Distribution</figcaption></figure>
 <p id="fdf5">Marginals offer a great way to visually inspect the MH chain and look if to verify if the chain has successfully converged to the target density. Plotting the marginals allows us to see if the adaptive process has “settled” into the correct posterior shape. It also reveals if the adaptation is effectively exploring the parameter space. A skewed marginal plot often indicates poor mixing. We can also determine if the adaptation (burn-in period) was sufficient.</p>

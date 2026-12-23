@@ -18,15 +18,15 @@ permalink: /posts/model-predictive-control-in-python/
 <hr/>
 <h2 id="f87d"><strong>Problem:</strong></h2>
 <p id="e223">You are starting a solar-powered car service in the community of Yonder, where the land is perfectly flat. You decide to enter one of your cars<br/>into a 20-kilometer solar car race, which takes place on a perfectly flat route, where the solar resource varies as a function of spatial position along the route. In order to improve the performance of your car and enable it to travel through portions of the route without much solar resource, you also equip the vehicle with a battery, where the total state of charge (energy stored in the battery) can be modeled through the following differential equation:</p>
-<figure id="8dea"><img alt="Figure 2 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="102" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*h2qRKTpfMUKRRLMy84MSPw.png" width="825"/></figure>
+<figure id="8dea"><img alt="Figure 2 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="99" loading="lazy" src="/assets/posts/194bf23d2c27fb0e.png" width="800"/></figure>
 <p id="85b0">where Psun is the power available to the solar array (this number accounts for the array efficiency, which is assumed to be constant), a is the vehicle’s acceleration. Throughout this problem, we will treat the acceleration (a) as the control variable. And all the other variables are defined as follows:</p>
 <figure id="aee5"><img alt="Figure 3 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="353" loading="lazy" src="/assets/posts/ee63f8807f27f75e.png" width="800"/></figure>
 <p id="14b4">Suppose that the solar resource varies as a function of the position along the race route, x, as follows:</p>
-<figure id="4ba5"><img alt="Figure 4 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="268" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*tq5M78YxaGeFw_qtQJRJqg.png" width="898"/></figure>
+<figure id="4ba5"><img alt="Figure 4 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="239" loading="lazy" src="/assets/posts/00e9e84451ee5207.png" width="800"/></figure>
 <p id="2ea2">Suppose, however, that the car only has access to a preview of the solar resource over a 500-meter distance horizon at any given point on the race course. Taking v(0) = 15 m/s, and Ebat(0) = 200 kJ, implement an<br/>MPC-based controller that determines a(k) based on a prediction and control horizon of Np = Nc = 50, the cost function (to be minimized) is the time required to traverse that horizon plus a penalty on large accelerations, i.e.:</p>
 <figure id="c4d1"><img alt="Figure 5 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="97" loading="lazy" src="/assets/posts/2412337a6c4881f9.png" width="800"/></figure>
 <p id="1a12">subject to the following constraints:</p>
-<figure id="a723"><img alt="Figure 6 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="133" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*_5_JbMpBhOf2tJNF_lwLPg.png" width="966"/></figure>
+<figure id="a723"><img alt="Figure 6 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="110" loading="lazy" src="/assets/posts/81ad2444b9868553.png" width="800"/></figure>
 <hr/>
 <p id="559c">Lets now see how we can tackle such a complex problem, we do it through code segments, and I will explain how it all works together. Lets first start with importing some essential Python libraries:</p>
 <h2 id="53ac">Pre-requisites</h2>
@@ -78,9 +78,9 @@ E_bat_min, E_bat_max = <span class="hljs-number">1000</span>, <span class="hljs-
 <figure id="7294"><img alt="" decoding="async" height="459" loading="lazy" src="/assets/posts/e3aa51f6fbde5925.png" width="583"/><figcaption>Solar Power Profile</figcaption></figure>
 <h2 id="f244">System Dynamics</h2>
 <p id="7339">We now discretize the system dynamics using the forward euler scheme as follows:</p>
-<figure id="c9ba"><img alt="Figure 8 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="213" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*KPKY0Xwpo-uH9--3hPAZ5w.png" width="766"/></figure>
+<figure id="c9ba"><img alt="Figure 8 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="213" loading="lazy" src="/assets/posts/181b3d75e1939230.png" width="766"/></figure>
 <p id="5ba4">By, Q(E_bat), we mean that it can either be E_bat or some function of E_bat which is usually an RK4 update algorithm or so.</p>
-<figure id="2c23"><img alt="Figure 9 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="139" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*t0Z7VbnVVg41b0n5WZNhSg.png" width="319"/></figure>
+<figure id="2c23"><img alt="Figure 9 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="139" loading="lazy" src="/assets/posts/fd1ba5b14926f059.png" width="319"/></figure>
 <pre id="e2e3"><code class="language-python"><span class="hljs-comment"># System dynamics</span>
 <span class="hljs-keyword">def</span> <span class="hljs-title">system_dynamics</span>(<span class="hljs-params">X, a, P_sun</span>):
     E_bat, v = X                        <span class="hljs-comment"># State variables</span>
@@ -88,7 +88,7 @@ E_bat_min, E_bat_max = <span class="hljs-number">1000</span>, <span class="hljs-
     dv = a
     <span class="hljs-keyword">return</span> np.array([dE_bat, dv])       <span class="hljs-comment"># Return the derivative of the state</span></code></pre>
 <p id="baeb">To propagate the system dynamics in discrete time we implement an improved RK4 scheme (4th order Runge-Kutta) as follows:</p>
-<figure id="de99"><img alt="Figure 10 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="805" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*cy8B6ZDS1y7LcHVM4X-Unw.png" width="756"/></figure>
+<figure id="de99"><img alt="Figure 10 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="805" loading="lazy" src="/assets/posts/d0558c9968e33c1e.png" width="756"/></figure>
 <p id="2fd2">For all practical purposes, any numerical scheme works (even something as simple as Forward Euler, but RK4 works the best for accuracy and efficiency).</p>
 <pre id="08bd"><code class="language-bash"><span class="hljs-comment"># refined rk4 method for state update</span>
 def rk4_update(X, a, dx):
@@ -119,7 +119,7 @@ def rk4_update(X, a, dx):
     <span class="hljs-built_in">return</span> np.array([E_bat_next, v_next, t_next, x_next])</code></pre>
 <h2 id="62c4">Cost Function and Constraints</h2>
 <p id="68e5">Now, we define the cost function (which we want to optimize with the MPC control inputs) as given in the problem:</p>
-<figure id="5f55"><img alt="Figure 11 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="111" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*YXaXgntZC8NaBHie1tF-Eg.png" width="781"/></figure>
+<figure id="5f55"><img alt="Figure 11 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="111" loading="lazy" src="/assets/posts/ed8bc253038dc2de.png" width="781"/></figure>
 <p id="6fde">where k is the index of the outer simulation loop, where at each k, the MPC predicts the trajectory for the next Np number of steps, and hence the running cost for that step k is the expected time to traverse that prediction horizon as well as the predicted control output at each step i of the prediction horizon (i is the index of the inner loop).</p>
 <pre id="a741"><code class="language-python"><span class="hljs-comment"># Cost function for MPC</span>
 <span class="hljs-keyword">def</span> <span class="hljs-title">cost_function</span>(<span class="hljs-params">a, X</span>):
@@ -133,7 +133,7 @@ def rk4_update(X, a, dx):
     J += (t - t_start)                  <span class="hljs-comment"># add penalty for time taken</span>
     <span class="hljs-keyword">return</span> J</code></pre>
 <p id="4fb0">The non-linear constraints can be defined as follows:</p>
-<figure id="b31e"><img alt="Figure 12 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="114" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*l6IRpJhVumW8chjXbCTurA.png" width="412"/></figure>
+<figure id="b31e"><img alt="Figure 12 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="114" loading="lazy" src="/assets/posts/b5d9a5fd37a8a240.png" width="412"/></figure>
 <pre id="c26e"><code class="language-python"><span class="hljs-comment"># Nonlinear constraints for optimization</span>
 <span class="hljs-keyword">def</span> <span class="hljs-title">nlcon</span>(<span class="hljs-params">a, X</span>):
     E_bat, v, t, x = X               <span class="hljs-comment"># extract the state variables</span>
@@ -148,7 +148,7 @@ def rk4_update(X, a, dx):
 <h2 id="f7c3">Main Simulation Loop</h2>
 <ol><li id="616e">Create Variables to store the states E_bat, v, t and the independent variable x as well as the control input.</li></ol>
 <p id="c30c">2. We start looping through the outer loop, here the index k runs from 0 to N-1, note that this N is not equal to Np.</p>
-<figure id="eb80"><img alt="Figure 13 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="66" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*mU3_BB_YdVYz4PEsJ3R49g.png" width="160"/></figure>
+<figure id="eb80"><img alt="Figure 13 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="66" loading="lazy" src="/assets/posts/75940894337b8d9c.png" width="160"/></figure>
 <p id="42f5">3. Store the state values at the current iteration index k.</p>
 <p id="f948">4. Define bounds on the control input if applicable.</p>
 <p id="a7be">5. Define constraints on the decision variable.</p>
@@ -220,7 +220,7 @@ plt.<span class="hljs-title">tight_layout</span>()
 plt.<span class="hljs-title">show</span>()
 
 <span class="hljs-keyword">print</span>(f<span class="hljs-string">"Race completion time: {t_array[-1]:.2f} seconds"</span>)</code></pre>
-<figure id="7317"><img alt="Figure 14 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="765" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*hY5C3LBWmdY_0APD36VH0w.png" width="1164"/></figure>
+<figure id="7317"><img alt="Figure 14 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="526" loading="lazy" src="/assets/posts/1363eea5bd1612d3.png" width="800"/></figure>
 <p id="ea18">You can see that we had levied a heavy cost on the acceleration input magnitude, and from the output, we can see that the MPC framework has tried to use as less control signal as possible. As well as the constraints on the velocity and E_bat are also satisfied. The race completion time came out to be around: <strong>1359.39 seconds</strong></p>
 <hr/>
 <blockquote id="f353">If this technical deep-dive helped you solve a problem, consider supporting my work via <a href="http://paypal.me/SohamPhanse">Paypal</a>. It helps me keep these guides ad-free!</blockquote>
