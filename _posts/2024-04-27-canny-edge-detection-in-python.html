@@ -1,0 +1,357 @@
+---
+title: 'Computer Vision Explained in Python: Part 1: Canny Edge Detection'
+topic: Computer Vision
+summary: A walkthrough of the Canny edge-detection algorithm, including the image processing stages that transform
+  raw pixels into detected edges and their Python implementation.
+excerpt: A walkthrough of the Canny edge-detection algorithm, including the image processing stages that transform
+  raw pixels into detected edges and their Python implementation.
+reading_time: 14
+medium_url: https://medium.com/ai-in-plain-english/canny-edge-detection-in-python-4cbc1209adbc
+medium_id: 4cbc1209adbc
+render_with_liquid: false
+permalink: /posts/canny-edge-detection-in-python/
+---
+
+<figure id="afbc"><img alt="" decoding="async" height="405" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*WKhUZXn-KkZ_JN-3iB83rQ.jpeg" width="720"/><figcaption>Image Courtesy: <a href="https://online.stanford.edu/courses/cs231n-deep-learning-computer-vision">https://online.stanford.edu/courses/cs231n-deep-learning-computer-vision</a></figcaption></figure>
+<p id="cbfd"><span>In</span> the realm of computer vision, image processing plays a fundamental role. It leverages techniques from linear algebra, essentially manipulating images as matrices, to extract meaningful information. A crucial step within this domain is feature extraction, where we identify and isolate key characteristics from the image data. This paves the way for higher-level tasks like object recognition or image classification. Today, we’ll delve into a specific feature extraction technique: <strong>edge detection</strong>. We’ll explore the <a href="https://en.wikipedia.org/wiki/Canny_edge_detector">Canny edge detection algorithm</a>, a widely used method, and implement it using Python code to gain hands-on experience. Why wait, lets get started!</p>
+<p id="f5fa">Images come in various formats like RGB, storing color information in separate channels. But for image processing tasks, color can be a distraction. Grayscale conversion discards color, transforming the image to a single channel of brightness values. This reduces data, improves processing efficiency, and emphasizes key features like edges and shapes by removing color variations.</p>
+<p id="ace5">We will be using the following image for our example:</p>
+<figure id="f29d"><img alt="" decoding="async" height="750" loading="lazy" src="/assets/posts/13351f4dd0d56f16.jpg" width="500"/><figcaption><strong>Zebras in the Savannah</strong></figcaption></figure>
+<p id="e2ad">We use this image, because it has distinctive natural edges, making it visually easier for the user to see the difference our algorithms make to the image. We first start by converting this image to grayscale, herein we treat the image as an array of pixels, each having 3 values, corresponding to each of the RGB channels, respectively. We subtract their mean, and divide by their standard deviation to normalize their values to a standard range, and take the average intensity values.</p>
+<figure id="3b57"><img alt="Figure 3 from Computer Vision Explained in Python: Part 1: Canny Edge Detection" decoding="async" height="60" loading="lazy" src="/assets/posts/3229c1c37e5e6fee.png" width="800"/></figure>
+<p id="4f2e">Here is a simple function implementing it, but before that we import some essential python libraries into our code:</p>
+<pre id="277c"><code class="language-python"><span class="hljs-keyword">import</span> os
+<span class="hljs-keyword">import</span> numpy <span class="hljs-keyword">as</span> np
+<span class="hljs-keyword">import</span> matplotlib.pyplot <span class="hljs-keyword">as</span> plt
+<span class="hljs-keyword">import</span> cv2 <span class="hljs-keyword">as</span> cv
+<span class="hljs-keyword">from</span> mpl_toolkits <span class="hljs-keyword">import</span> mplot3d
+<span class="hljs-keyword">import</span> copy
+<span class="hljs-keyword">import</span> seaborn <span class="hljs-keyword">as</span> sns</code></pre>
+<pre id="4e66"><code class="language-python"><span class="hljs-string">'''
+Function name: normalize_img
+Input: Single image, dtype: numpy array
+Output: Single image, dtype: numpy array
+'''</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title">normalize_image</span>(<span class="hljs-params">im_crop</span>):
+&#32;&#32;
+  img_red = im_crop[:, :, <span class="hljs-number">0</span>]
+  img_green = im_crop[:, :, <span class="hljs-number">1</span>]
+  img_blue = im_crop[:, :, <span class="hljs-number">2</span>]
+&#32;&#32;
+  mu_red, sd_red = np.mean(img_red), np.std(img_red)
+  mu_green, sd_green = np.mean(img_green), np.std(img_green)
+  mu_blue, sd_blue = np.mean(img_blue), np.std(img_blue)
+
+  im_op = <span class="hljs-number">1</span>/<span class="hljs-number">3</span>*((img_red-mu_red)/sd_red + (img_green-mu_green)/sd_green + (img_blue-mu_blue)/sd_blue)
+
+  <span class="hljs-keyword">return</span> im_op</code></pre>
+<p id="6858">Before we go any further, we highlight the prominent steps we follow in the Canny edge detection process:</p>
+<ul><li id="aebe"><strong>Compute image gradients</strong>: Determine the rate of intensity change in both horizontal and vertical directions to find edges’ directions.</li><li id="a2ff"><strong>Compute gradient magnitude</strong>: Combine the horizontal and vertical gradients to find the overall magnitude of the gradient at each pixel, indicating the strength of edges.</li><li id="fb52"><strong>Compute the gradient orientation</strong>: Determine the argument of the gradient at each pixel, indicating the direction of the edges.</li><li id="9ced"><strong>Perform non-maximal suppression</strong>: Suppress non-maximum gradient values to maintain only local maxima, preserving thin edges.</li><li id="5293"><strong>Perform thresholding and hysteresis</strong>: Apply thresholds to categorize pixels as strong, weak, or non-edges, followed by hysteresis to connect weak edge pixels to strong ones for better edge continuity and resolution.</li></ul>
+<h2 id="64c0">Task 1 : Convolution Operation</h2>
+<p id="459f">The image convolution operation is one of the most fundamental strategies needed to implement each of the above steps. A convolution operation between an image of size M × N and a kernel of size m × n results into an image with (M — m +1) × (N — n + 1). The mathematical operation is defined as follows:</p>
+<figure id="702d"><img alt="Figure 4 from Computer Vision Explained in Python: Part 1: Canny Edge Detection" decoding="async" height="58" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*j0JFtMQF3tElc06csl9xUg.png" width="373"/></figure>
+<p id="ec6b">where O(i, j) is the resultant image, I(i, j) is the test image and K(k, l) is the kernel.</p>
+<pre id="de07"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">conv</span>(<span class="hljs-params">im, kernel</span>):
+
+    im2 = copy.deepcopy(im)
+
+    <span class="hljs-comment"># store the number of rows and columns in kernel</span>
+    (krows, kcols) = np.shape(kernel)
+
+    <span class="hljs-comment"># store the number of rows and columns in the test image, ensure the image is normalized</span>
+    (imrows, imcols) = np.shape(im2)
+
+    <span class="hljs-comment"># After convolution the resultant image has (imrows - krows + 1) rows and (imcols - kcols + 1) columns</span>
+    <span class="hljs-comment">## Create a matrix of the sie to store the result</span>
+    result = np.zeros([imrows - krows + <span class="hljs-number">1</span>, imcols - kcols + <span class="hljs-number">1</span>])
+
+    <span class="hljs-comment"># Implement the convolution mathematics (check markdown cell above for mathematical explanation)</span>
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(imrows-krows):
+      <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(imcols-kcols):
+        <span class="hljs-keyword">for</span> k <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(krows):
+          <span class="hljs-keyword">for</span> l <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(kcols):
+            result[i, j] += im2[i+k-<span class="hljs-number">1</span>, j+l-<span class="hljs-number">1</span>]*kernel[k, l]
+
+    <span class="hljs-keyword">return</span> result</code></pre>
+<p id="e3cd">We define kernels for extracting x and y gradients out of the image. A kernel is essentially a mathematical operator in the convolution. A kernel can be custom designed, based on what features to be extracted — which can also be called as a filter. We apply the filter on the test image and present the results.</p>
+<pre id="4a68"><code class="language-python"><span class="hljs-comment"># store the kernel values</span>
+r1, r2, r3 = np.array([<span class="hljs-number">2</span>, <span class="hljs-number">4</span>, <span class="hljs-number">5</span>, <span class="hljs-number">4</span>, <span class="hljs-number">2</span>]), np.array([<span class="hljs-number">4</span>, <span class="hljs-number">9</span>, <span class="hljs-number">12</span>, <span class="hljs-number">9</span>, <span class="hljs-number">4</span>]), np.array([<span class="hljs-number">5</span>, <span class="hljs-number">12</span>, <span class="hljs-number">15</span>, <span class="hljs-number">12</span>, <span class="hljs-number">5</span>])
+kernel = np.matrix([r1, r2, r3, r2, r1])
+
+<span class="hljs-comment"># load the image and normalize it</span>
+img = normalize_image(cv.imread(<span class="hljs-string">'zebra.jpg'</span>))
+
+<span class="hljs-comment"># Call the gaussian blurring function and store the result</span>
+gaussblur_img = conv(img, kernel)
+
+<span class="hljs-comment"># Show results here</span>
+<span class="hljs-comment">## plot the original and blurred images side by side</span>
+fig, (ax1, ax2) = plt.subplots(<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, figsize=(<span class="hljs-number">15</span>, <span class="hljs-number">15</span>))
+ax1.imshow(img, cmap=<span class="hljs-string">'gray'</span>)
+ax1.set_title(<span class="hljs-string">'Original Image'</span>)
+ax2.imshow(gaussblur_img, cmap=<span class="hljs-string">'gray'</span>)
+<span class="hljs-comment">#plt.title('Original Image');</span>
+ax2.set_title(<span class="hljs-string">'Blurred image'</span>);</code></pre>
+<figure id="be16"><img alt="" decoding="async" height="434" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*j3NO2vaVxd_Cp4Ta68wI7g.png" width="625"/><figcaption><strong>Left: Original Image, Right: Blurred Image after filter application</strong></figcaption></figure>
+<h2 id="1d97">Task 2 : Calculate image gradients</h2>
+<p id="9f86">Calculating gradients is just applying the ‘<strong>sobel’</strong> filters for computing x and y gradients.</p>
+<pre id="5007"><code class="language-python"><span class="hljs-comment"># define the x gradient calculation sobel filter</span>
+r1 = np.array([-<span class="hljs-number">1</span>, <span class="hljs-number">0</span>, <span class="hljs-number">1</span>])
+sobel = <span class="hljs-number">1</span>/<span class="hljs-number">8</span>*np.matrix([r1, <span class="hljs-number">2</span>*r1, r1])
+
+gradx = conv(gaussblur_img, sobel)
+grady = conv(gaussblur_img, np.transpose(sobel))
+
+<span class="hljs-comment"># visualize results</span>
+fig, ax = plt.subplots(<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, figsize = (<span class="hljs-number">20</span>, <span class="hljs-number">20</span>))
+ax[<span class="hljs-number">0</span>].imshow(grady, cmap=<span class="hljs-string">'gray'</span>)
+ax[<span class="hljs-number">0</span>].set_title(<span class="hljs-string">'Y Gradient'</span>)
+ax[<span class="hljs-number">1</span>].imshow(gradx, cmap=<span class="hljs-string">'gray'</span>)
+ax[<span class="hljs-number">1</span>].set_title(<span class="hljs-string">'X Gradient'</span>);</code></pre>
+<figure id="2b0e"><img alt="" decoding="async" height="546" loading="lazy" src="/assets/posts/c4d66c0dd7d52a82.png" width="800"/><figcaption><strong>Left: Y gradient; Right: X gradient</strong></figcaption></figure>
+<p id="6fc2">Notice that in the ‘y’ gradients image the horizontal edges are more emboldened and prominent, whereas the vertical edges are more prominent in the ‘x’ gradients image.</p>
+<h2 id="4db8">Task 3: Compute gradient magnitude</h2>
+<p id="9b3e">We compute the image gradient magnitude with the <strong>L2 </strong>norm, or in general terms the <strong>Euclidean </strong>norm.</p>
+<pre id="837d"><code class="language-python"><span class="hljs-string">'''
+Function Name: gradmagnitude
+Input:
+1. Image, Type: numpy array
+2. sobel: filter to be used for gradient calculations
+Output:[grad_mag, gradx, grady]
+1. Array:
+  1.1 Gradient magnitude, X gradient, Y gradient, Type: numpy array
+'''</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title">gradmagnitude</span>(<span class="hljs-params">img, sobel</span>):
+  gradx = conv(img, sobel)
+  grady = conv(img, np.transpose(sobel))
+  grad_mag = (gradx**<span class="hljs-number">2</span> + grady**<span class="hljs-number">2</span>)**<span class="hljs-number">0.5</span>
+  <span class="hljs-keyword">return</span> [grad_mag, gradx, grady]
+
+grad_magnitude_data = gradmagnitude(gaussblur_img, sobel)
+gms = np.shape(grad_magnitude_data[<span class="hljs-number">0</span>])
+
+plt.imshow(grad_magnitude_data[<span class="hljs-number">0</span>], cmap=<span class="hljs-string">'gray'</span>)
+plt.title(<span class="hljs-string">'Gradient Magnitude'</span>);</code></pre>
+<figure id="b63e"><img alt="" decoding="async" height="435" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*libvvck4uTuNgvkVGVT-YQ.png" width="301"/><figcaption><strong>Gradient Magnitude with the Euclidean norm</strong></figcaption></figure>
+<h2 id="dab1">Task 4: Calculate gradient orientation</h2>
+<p id="24fc">Calculate the argument of the gradient, using the ‘<strong>atan</strong>’ function, and round them off to principal directions. By principal directions, we mean the a set of reference directions — it can be 8, where the arguments of these references will be: 0, 45, 90, 135, 180, 225, 270, 315. The number of directions can be tuned according to required accuracy and computational ease.</p>
+<pre id="8b94"><code class="language-python"><span class="hljs-string">'''
+Function name: gradoreoround
+Function description: rounds the orientation values to the nearest specified angle values
+
+Input
+1. img: image whose gradient orientation is to be calculated
+2. sobel: filter to be used for gradient calculation in x direction
+3. val: return type of solution
+  3.1 default value: 'rad': values will be returned in radians
+  3.2 other allowed arguments: 'deg': values will be returned in degrees
+4. roundval: angle value intervals to be rounded off to, default value: 45
+
+Output:
+1. array: [rounded_grad_oreo, grad_only_oreo, grad_oreo_all[1], grad_oreo_all[2]]
+  1.1 Rounded off gradient orientation
+  1.2 unrounded gradient orientation
+  1.3 X gradient
+  1.4 Y gradient
+  1.5 Gradient magnitude
+'''</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title">gradoreoround</span>(<span class="hljs-params">img, sobel, val=<span class="hljs-string">'rad'</span>, roundval=<span class="hljs-number">45</span></span>):
+
+  <span class="hljs-comment"># create gradient</span>
+  gradx = conv(img, sobel)
+  grady = conv(img, np.transpose(sobel))
+
+  <span class="hljs-comment"># create gradient magnitude</span>
+  grad_mag = (gradx**<span class="hljs-number">2</span> + grady**<span class="hljs-number">2</span>)**<span class="hljs-number">0.5</span>
+
+  <span class="hljs-comment"># create gradient orientation</span>
+
+  <span class="hljs-comment">## create a small value matrix to ensure division by zero can be avoided, use the same size as that of the image</span>
+  small_val = np.ones(np.shape(gradx))*<span class="hljs-number">1e-3</span>
+
+  <span class="hljs-comment">## define the tan inverse operation to calculate gradient orientation</span>
+  grad_oreo = np.arctan2(grady, (gradx+small_val))
+
+  <span class="hljs-comment">## Converting grad_oreo from radians to degrees</span>
+  <span class="hljs-keyword">if</span> val==<span class="hljs-string">'deg'</span>:
+    grad_oreo = grad_oreo*<span class="hljs-number">180</span>/np.pi
+
+  <span class="hljs-comment"># #define round off operation</span>
+  rounded_grad_oreo = np.ceil((np.floor(grad_oreo/(roundval*<span class="hljs-number">0.5</span>)))/<span class="hljs-number">2</span>)*roundval
+
+  <span class="hljs-string">'''
+  Rounding can be done with this another method
+  godrs = np.shape(godr)
+  for i in range(godrs[0]):
+    for j in range(godrs[1]):
+      if godr[i, j]%2==0:
+        godr[i, j] = godr[i, j]/2
+      else:
+        godr[i, j] = (godr[i, j] + 1)/2
+  '''</span>
+
+  <span class="hljs-keyword">return</span> rounded_grad_oreo, grad_oreo, gradx, grady, grad_mag</code></pre>
+<pre id="49b2"><code class="language-bash">grad_orientation_data = gradoreoround(gaussblur_img, sobel, <span class="hljs-string">'deg'</span>, 45)
+
+<span class="hljs-comment"># Show results here</span>
+fig, ax = plt.subplots(1, 2, figsize=(15, 15))
+ax[0].imshow(grad_orientation_data[1], cmap=<span class="hljs-string">'gray'</span>)
+ax[1].imshow(grad_orientation_data[0], cmap=<span class="hljs-string">'gray'</span>)
+ax[0].set_title(<span class="hljs-string">'Gradient Orientation'</span>)
+ax[1].set_title(<span class="hljs-string">'Rounding off'</span>);</code></pre>
+<figure id="3e7f"><img alt="" decoding="async" height="566" loading="lazy" src="/assets/posts/832ef8e220f5d226.png" width="800"/><figcaption><strong>Left: Gradient orientation Right: Rounded-off gradients</strong></figcaption></figure>
+<p id="21e2">Now there are about 300 pixels in both the vertical and horizontal directions, which when seen together, we can’t really differentiate if the rounding has really happened.</p>
+<p id="18df">However, if we just plot a small patch of the image then we will see the stark difference. We demonstrate the same as follows:</p>
+<figure id="6653"><img alt="" decoding="async" height="389" loading="lazy" src="/assets/posts/b8e0951bdf5ba321.png" width="800"/><figcaption><strong>Left: Gradient Orientation; Right: Rounded off gradients</strong></figcaption></figure>
+<h2 id="8d4b">Task 5: Perform non-maximal suppression</h2>
+<p id="0bcc">After calculating the gradient magnitude and direction, we come to a crucial step in Canny edge detection: non-maximum suppression. Imagine the edges as thick lines. This step aims to refine those lines by keeping only the <strong>thin center</strong> where the gradient is strongest and discarding the weaker pixels on either side.</p>
+<p id="3d34">Technically, we iterate through each pixel and check its gradient magnitude against its neighbors in the direction of the edge. If the current pixel has the highest value among its neighbors, it’s considered a true edge point and remains. Otherwise, it’s suppressed (set to zero) to achieve those crisp, single-pixel-wide edges.</p>
+<ol><li id="9fd9"><strong>Step 1</strong>: Lets start from pixel at position [i, j]. Name this pixel as ‘P’.</li><li id="7eb8"><strong>Step 2</strong>: Access the approximated gradient direction of the pixel.</li><li id="bfe3"><strong>Step 3</strong>: Calculate the directions perpendicular to this gradient direction. Say, if the gradient angle is 90, then the perpendicular directions are going to be along 0 and 180. It can be easily done, by adding and subtracting 90 from the gradient angle value.</li><li id="f02e"><strong>Step 4</strong>: Move 1 pixel along both the directions and access the pixel magnitude. Lets call these pixels as pixels ‘Q’ and ‘R’</li><li id="06d3"><strong>Step 5</strong>: If the magnitude of pixel ‘P’ is not greater than any of either ‘<strong>Q</strong>’ or ‘R’, i.e. P&lt;Q &amp;&amp; P&lt;R, then change the intensity of that pixel gradient magnitude to zero.</li></ol>
+<pre id="05a5"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">non_max_suppresion</span>(<span class="hljs-params">img, sobel, val=<span class="hljs-string">'deg'</span>, roundval=<span class="hljs-number">45</span></span>):
+
+    <span class="hljs-comment"># find gradient magnitude</span>
+    grad_mag_data = gradmagnitude(img, sobel)
+    grad_mag2 = grad_mag_data[<span class="hljs-number">0</span>]
+
+    <span class="hljs-comment"># find rounded gradient orientation</span>
+    grad_oreo_rounded, grad_oreo_unrounded, gradx, grady, grad_magnitude = gradoreoround(img, sobel, val, roundval)
+
+    <span class="hljs-comment"># calculate image shape</span>
+    imgs = np.shape(grad_mag2)
+
+    <span class="hljs-comment">## Note that we are leaving an outer layer of pixels of thickness 1 because these calculations cannot be done since they are at edges</span>
+
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-number">1</span>, imgs[<span class="hljs-number">0</span>]-<span class="hljs-number">1</span>):
+        <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-number">1</span>, imgs[<span class="hljs-number">1</span>]-<span class="hljs-number">1</span>):
+
+            <span class="hljs-keyword">if</span> <span class="hljs-built_in">abs</span>(grad_oreo_rounded[i, j]) == <span class="hljs-number">90</span>:
+            <span class="hljs-comment"># gradient is in north south direction</span>
+            <span class="hljs-comment"># check east west</span>
+            <span class="hljs-comment">## check pixel [i+1, j] and [i-1, j]</span>
+
+                <span class="hljs-keyword">if</span> grad_mag2[i, j]&lt;grad_mag2[i+<span class="hljs-number">1</span>, j] <span class="hljs-keyword">and</span> grad_mag2[i, j]&lt;grad_mag2[i-<span class="hljs-number">1</span>, j]:
+                    grad_mag2[i, j] = <span class="hljs-number">0</span>
+
+            <span class="hljs-keyword">elif</span> <span class="hljs-built_in">abs</span>(np.sin(grad_oreo_rounded[i, j]) - <span class="hljs-number">0</span>)&lt;=<span class="hljs-number">1E-3</span>: <span class="hljs-comment"># sine test is easier adn computionally less expensive than checking for both values 0 and 180</span>
+            <span class="hljs-comment"># gradient is in east west direction</span>
+            <span class="hljs-comment"># check north south</span>
+            <span class="hljs-comment">## check pixel [i, j+1] and [i, j-1]</span>
+
+                <span class="hljs-keyword">if</span> grad_mag2[i, j]&lt;grad_mag2[i, j+<span class="hljs-number">1</span>] <span class="hljs-keyword">and</span> grad_mag2[i, j]&lt;grad_mag2[i, j-<span class="hljs-number">1</span>]:
+                    grad_mag2[i, j] = <span class="hljs-number">0</span>
+
+            <span class="hljs-keyword">elif</span> grad_oreo_rounded[i, j]==<span class="hljs-number">45</span> <span class="hljs-keyword">or</span> grad_oreo_rounded[i, j]==-<span class="hljs-number">135</span>:
+            <span class="hljs-comment"># gradient is in north-east south-west direction</span>
+            <span class="hljs-comment"># check north-west south-east</span>
+            <span class="hljs-comment">## check pixels [i-1, j+1] [i+1, j-1]</span>
+                <span class="hljs-keyword">if</span> grad_mag2[i, j]&lt;grad_mag2[i-<span class="hljs-number">1</span>, j+<span class="hljs-number">1</span>] <span class="hljs-keyword">and</span> grad_mag2[i, j]&lt;grad_mag2[i+<span class="hljs-number">1</span>, j-<span class="hljs-number">1</span>]:
+                    grad_mag2[i, j] = <span class="hljs-number">0</span>
+
+            <span class="hljs-keyword">else</span>:
+            <span class="hljs-comment"># if all fails, the gradient is in north-west and south-east direction</span>
+            <span class="hljs-comment"># check north-east south-west</span>
+            <span class="hljs-comment">## check pixels [i+1, j+1] [i-1, j-1]</span>
+                <span class="hljs-keyword">if</span> grad_mag2[i, j]&lt;grad_mag2[i+<span class="hljs-number">1</span>, j+<span class="hljs-number">1</span>] <span class="hljs-keyword">and</span> grad_mag2[i, j]&lt;grad_mag2[i-<span class="hljs-number">1</span>, j-<span class="hljs-number">1</span>]:
+                    grad_mag2[i, j] = <span class="hljs-number">0</span>
+
+    <span class="hljs-keyword">return</span> grad_mag2</code></pre>
+<pre id="428d"><code class="language-python">grad_mag_nonmax_suppressed = non_max_suppresion(gaussblur_img, sobel, <span class="hljs-string">'deg'</span>, <span class="hljs-number">45</span>)
+
+plt.imshow(grad_mag_nonmax_suppressed, cmap=<span class="hljs-string">'gray'</span>)
+plt.title(<span class="hljs-string">'Non Maximum Suppression'</span>);</code></pre>
+<figure id="130e"><img alt="" decoding="async" height="435" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*avLIHmYPnQSGq4Icll7nOQ.png" width="301"/><figcaption><strong>Non-maximum suppressed image</strong></figcaption></figure>
+<h2 id="f8a5">Task 6: Image Thresholding</h2>
+<p id="d9e6">Now, even if after non-maximum suppression, we have extracted edges out of the images, we still have some noise in the image. Hence we use the concept of Double Thresholding. In this we have 2 threshold values of gradient magnitudes.</p>
+<ul><li id="906e">High Threshold : <strong>H</strong></li><li id="94a7">Low threshold : <strong>L</strong></li></ul>
+<p id="3fdd">Pixels with gradient magnitude higher than H are retained and named ‘<em>Strong Edges</em>’. Pixels with gradient magnitude between L and H are termed weak pixels and are retained. Pixels with grad magnitude lower than L are dropped. We need to come up with a reasonable process to determine the thresholds.</p>
+<pre id="e263"><code class="language-python"><span class="hljs-string">'''
+Function Name: non_max_threshold
+Function description: thresholds gradient magnitudes for suppression of random noise in image after non maximum suppression
+Input:
+1. img: non maximum suppressed image
+
+Output:
+1. : thresholded image
+2. : Threshold value
+    2.1 H: strong threshold
+    2.2 L: weak threshold
+'''</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title">non_max_threshold</span>(<span class="hljs-params">img</span>):
+
+    <span class="hljs-comment"># find maximum, minimum and average values</span>
+    maxx, minn, mean, stddev = np.<span class="hljs-built_in">max</span>(img), np.<span class="hljs-built_in">min</span>(img), np.mean(img), np.std(img)
+
+    <span class="hljs-comment"># define high threshold value</span>
+    <span class="hljs-comment">## pixels having gradient magnitude above this will be termed strong edges</span>
+    <span class="hljs-comment">## value of high_threshold_multiplier obtained heuristically</span>
+    high_threshold_multiplier = <span class="hljs-number">0.4</span>
+    h = maxx*high_threshold_multiplier
+
+    <span class="hljs-comment"># define low threshold value</span>
+    <span class="hljs-comment">## pixels haveing gradient magnitude below this will be removed and assigned zero</span>
+    <span class="hljs-comment">## pixels with magnitude between h and l will be termed weak edges</span>
+    <span class="hljs-comment">## value of low_threshold_multiplier obtained heuristically</span>
+    low_threshold_multiplier = <span class="hljs-number">0.06</span>
+    l = h*low_threshold_multiplier
+
+    imgshape = np.shape(img)
+
+    <span class="hljs-comment"># thresholding</span>
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(imgshape[<span class="hljs-number">0</span>]):
+        <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(imgshape[<span class="hljs-number">1</span>]):
+            <span class="hljs-keyword">if</span> img[i, j]&lt;l:
+                img[i, j] = <span class="hljs-number">0</span>
+            <span class="hljs-keyword">elif</span> img[i, j]&gt;=l <span class="hljs-keyword">and</span> img[i, j]&lt;=h:
+                img[i, j] = mean
+            <span class="hljs-keyword">else</span>:
+                img[i, j] = maxx
+
+    <span class="hljs-keyword">return</span> img, mean, h, l</code></pre>
+<pre id="a7b1"><code class="language-bash">heli_threshold_data_img, heli_mean, heli_high, heli_low = non_max_threshold(grad_mag_nonmax_suppressed)
+
+<span class="hljs-comment"># Show results here</span>
+plt.imshow(heli_threshold_data_img, cmap=<span class="hljs-string">'gray'</span>)
+plt.title(<span class="hljs-string">'Edge Detection through Non maximum Suppresion and Thresholding'</span>);</code></pre>
+<figure id="bf36"><img alt="" decoding="async" height="418" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*rSQO86BeSKLK8aQ92PQ8XA.png" width="301"/><figcaption><strong>Image processed after double thresholding</strong></figcaption></figure>
+<h2 id="daff">Task 7: Hysteresis</h2>
+<p id="e391">Hysteresis in edge detection is a technique used to refine edge detection results by considering pixel connectivity. It works by identifying weak edge pixels (between low and high thresholds) and promoting them to strong edges if they are connected to other strong edge pixels. This approach helps to preserve genuine edges while suppressing noise, thereby improving edge continuity and overall resolution in image analysis.</p>
+<pre id="e787"><code class="language-python"><span class="hljs-comment"># note: some code here has been generated by AI</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title">hyst</span>(<span class="hljs-params">img, low_threshold, high_threshold</span>):
+    <span class="hljs-comment"># Define the mask for edge pixels found by double thresholding</span>
+    strong_edges = (img &gt;= high_threshold)
+    candidate_edges = (img &gt;= low_threshold) &amp; (img &lt; high_threshold)
+
+    <span class="hljs-comment"># Use a connectivity-based approach (8-connected in this case)</span>
+    <span class="hljs-comment"># Create a binary mask for the final edges</span>
+    edge_mask = np.zeros_like(img, dtype=np.uint8)
+    edge_mask[strong_edges] = <span class="hljs-number">255</span>  <span class="hljs-comment"># Strong edges are definitely retained</span>
+
+    <span class="hljs-comment"># Find weak edges that are connected to strong edges</span>
+    <span class="hljs-comment"># Iterate through all the pixels to track connectivity</span>
+    height, width = img.shape
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-number">1</span>, height - <span class="hljs-number">1</span>):
+        <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-number">1</span>, width - <span class="hljs-number">1</span>):
+            <span class="hljs-keyword">if</span> candidate_edges[i, j]:
+                <span class="hljs-comment"># Check 8-connected neighbors</span>
+                <span class="hljs-keyword">if</span> (strong_edges[i - <span class="hljs-number">1</span>:i + <span class="hljs-number">2</span>, j - <span class="hljs-number">1</span>:j + <span class="hljs-number">2</span>].<span class="hljs-built_in">any</span>()):
+                    edge_mask[i, j] = <span class="hljs-number">255</span>  <span class="hljs-comment"># Set as a final edge</span>
+
+    <span class="hljs-keyword">return</span> edge_mask</code></pre>
+<pre id="bd1d"><code class="language-dart"># Assuming <span class="hljs-string">'thresholded_img'</span> <span class="hljs-keyword">is</span> your image after <span class="hljs-built_in">double</span> thresholding
+edges_after_hyst = hyst(heli_threshold_data_img, low_threshold=<span class="hljs-number">50</span>, high_threshold=<span class="hljs-number">150</span>)
+
+plt.imshow(edges_after_hyst, cmap=<span class="hljs-string">'gray'</span>)</code></pre>
+<figure id="ec40"><img alt="" decoding="async" height="418" loading="lazy" src="/assets/posts/067258afd9bf1faa.png" width="301"/><figcaption><strong>Image output after hysteresis</strong></figcaption></figure>
+<p id="4ebf">This is the final step in the canny edge detection process which we have purely performed in <strong>numpy</strong>, writing each function in detail without utilizing pre-made functions. Hope this was a useful tutorial, and you learned a lot! The codes can be found in a Jupyter notebook here:</p>
+<p id="4465"><a href="https://github.com/sohamphanseiitb/medium_companion_codes/blob/main/Canny_Edge_Detection_in_Python.ipynb">https://github.com/sohamphanseiitb/medium_companion_codes/blob/main/Canny_Edge_Detection_in_Python.ipynb</a></p>
+<p id="a9fb"><span>W</span><strong>ell that’s all for this time! Make sure you hit the clap 👏 icon, and follow me for more exciting stories on computer vision, control systems and more!</strong></p>
+<h2 id="d431">A message from our Founder</h2>
+<p id="0204"><strong>Hey, </strong><a href="https://linkedin.com/in/sunilsandhu"><strong>Sunil</strong></a><strong> here.</strong> I wanted to take a moment to thank you for reading until the end and for being a part of this community.</p>
+<p id="8b19">Did you know that our team run these publications as a volunteer effort to over 3.5m monthly readers? <strong>We don’t receive any funding, we do this to support the community. ❤️</strong></p>
+<p id="3baf">If you want to show some love, please take a moment to <strong>follow me on </strong><a href="https://linkedin.com/in/sunilsandhu"><strong>LinkedIn</strong></a><strong>, </strong><a href="https://tiktok.com/@messyfounder"><strong>TikTok</strong></a>, <a href="https://instagram.com/sunilsandhu"><strong>Instagram</strong></a>. You can also subscribe to our <a href="https://newsletter.plainenglish.io/"><strong>weekly newsletter</strong></a>.</p>
+<p id="53a2">And before you go, don’t forget to <strong>clap</strong> and <strong>follow</strong> the writer️!</p>

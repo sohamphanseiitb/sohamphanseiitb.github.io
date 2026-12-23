@@ -1,0 +1,204 @@
+---
+title: 'The Algorithms that Unlock Bayesian Inference: Part 2: Adaptive Metropolis Hastings'
+topic: Bayesian Inference
+summary: How to adapt the proposal distribution in Metropolis–Hastings as new samples arrive. This walkthrough explains
+  adaptive sampling and implements it with Python examples.
+excerpt: How to adapt the proposal distribution in Metropolis–Hastings as new samples arrive. This walkthrough explains
+  adaptive sampling and implements it with Python examples.
+reading_time: 10
+medium_url: https://medium.com/@soham.phanse/the-algorithms-that-unlock-bayesian-inference-part-2-adaptive-metropolis-hastings-9ef8322c0b8b
+medium_id: 9ef8322c0b8b
+render_with_liquid: false
+permalink: /posts/adaptive-metropolis-hastings/
+---
+
+<figure id="32e4"><img alt="" decoding="async" height="533" loading="lazy" src="/assets/posts/9489c2c8f27c2b28.png" width="800"/><figcaption>Bayesian Inference: Prior uncertainty resolved using data into Posterior Knowledge; Created by Gemini 3</figcaption></figure>
+<p id="357b">In the previous story we introduced MCMC (Markov Chain Monte Carlo) sampling and explored the <strong>Metropolis Hastings</strong> in detail. The MH algorithm enables us to sample from unknown target distributions serving as a powerful way to approximately estimate unknown probability distributions. The choice of the proposal distributions becomes paramount with respect to how fast the MH chain converges and how accurate its estimates are.</p>
+<p id="17cd">However, choosing the right proposal distribution is anything but easy. The choice depends both on the size and the spatial orientation of the target distribution, and is generally difficult because not much is known about it. Multiple methods have been developed to overcome this “making the optimal choice” of proposal distributions. Adaptive algorithms, which ‘tune’ the covariance of the proposal based on the candidates observed so far, have proven to be good choices. In the present story, we will explore in depth about a variant of an adaptive MH algorithm, and how it’s formulated to deliver tangible benefits.</p>
+<p id="54d7">Before we dive deep, I would like to draw y’all to these wonderful resources I found on Adaptive MCMC algorithms:</p>
+<ol><li id="9fde">This <a href="https://projecteuclid.org/journalArticle/Download?urlId=bj%2F1080222083">paper</a> by Haario, etal. is the primary inspiration of this story, and the story heavily derives material and derivations from here.</li><li id="2eb7">Another great resource is <a href="https://drops.dagstuhl.de/storage/16dagstuhl-seminar-proceedings/dsp-vol10361/DagSemProc.10361.3/DagSemProc.10361.3.pdf">this</a> explainer by Christian Miller from ETH Zurich</li></ol>
+<p id="d074">I would also like to acknowledge Prof. Alex Gorodetsky from the University of Michigan Ann Arbor, whose course notes from the class Inference Estimation and Learning I took in the Fall of 2024 have been a great learning resource for me.</p>
+<p id="1720">Let’s jump into the details now!</p>
+<hr/>
+<h3 id="9ca2">The gist</h3>
+<p id="cd55">Let’s assume that at time <em>t, </em>the samples drawn till then are <em>X_0, X_1, …, X_t. </em>In the usual MH case, the proposal distribution doesn’t change irrespective of how many samples have been drawn — it will always remain the initial guess.</p>
+<p id="c15c">In the adaptive case, the proposal distribution for step <em>t+1, </em>to draw the next candidate point, is a Gaussian distribution centered at <em>X_t </em>with covariance <em>s*R</em>; where <em>R </em>is the covariance matrix determined by all of the previous states till now, <em>X_0, X_1, X_2, …., X_t, </em>and <em>s</em> is directly dependent on <em>n</em>, where ’<em>n</em>’ represents the dimensions of any state <em>X_i.</em></p>
+<p id="94b8">Consequently, at every step, the proposal distribution is going to get close to a Gaussian approximation of all the previous states so far; and with large enough number of states; it becomes a Gaussian approximation of the target.</p>
+<hr/>
+<p id="f051">Let’s assume that our target distribution is supported on the subset S, and is denoted by:</p>
+<figure id="bd50"><img alt="" decoding="async" height="27" loading="lazy" src="/assets/posts/efa741d9e2760828.png" width="87"/><figcaption>R^d is a d-dimensional vector space of real vectors</figcaption></figure>
+<figure id="0c36"><img alt="" decoding="async" height="28" loading="lazy" src="/assets/posts/a77dfbddea003b8f.png" width="424"/><figcaption>Pi is the target probability density</figcaption></figure>
+<p id="5158">Don’t worry about Lebesgue measure, explaining that would take us into the murky depths of measure theory, but consider it as a norm, juts like how we use the Euclidean norm to find the magnitude of vectors. Now, assume that at time <em>t-1</em> we have obtained the samples <em>X0, X1, X2, .., X_(t-1). </em>In the following iteration, we sample a new point <em>Y</em> from the updated proposal distribution <em>q</em>.</p>
+<figure id="b59f"><img alt="Figure 4 from The Algorithms that Unlock Bayesian Inference: Part 2: Adaptive Metropolis Hastings" decoding="async" height="28" loading="lazy" src="/assets/posts/724168cad7ab10e9.png" width="266"/></figure>
+<p id="4a3b">Note that the proposal distribution, now depends on all the candidates sampled so far.</p>
+<p id="5153">Let’s define the acceptance probability in a similar fashion as earlier:</p>
+<figure id="0590"><img alt="" decoding="async" height="65" loading="lazy" src="/assets/posts/6523ed1e29bbc0c5.png" width="372"/><figcaption>Acceptance probability in the Adaptive Metropolis</figcaption></figure>
+<p id="af60">If a uniformly random generated number is greater than alpha, we accept the new candidate, and it not we reject it. So far, it has been identical to the normal Metropolis algorithm.</p>
+<p id="1e64">However, there is a subtle difference, recall the acceptance probability (q)(below) was symmetrical, hence the second term was unity.</p>
+<figure id="b4ac"><img alt="" decoding="async" height="124" loading="lazy" src="/assets/posts/a350f7b11021f2b6.png" width="700"/><figcaption>Symmetrical Acceptance probability of the Metropolis Hastings</figcaption></figure>
+<p id="af83">But now, the proposal distribution depends on the whole history of candidates so far, rendering it asymmetrical. In the adaptive case, the proposal is as follows:</p>
+<figure id="a3c7"><img alt="" decoding="async" height="29" loading="lazy" src="/assets/posts/340f76744410d742.png" width="389"/><figcaption>Normal Distribution, Centered at X_t, and covariance of all candidates so far</figcaption></figure>
+<p id="a284">The most critical part of this algorithm is how the adaptation works — how the covariance is computed based on all the previous states.</p>
+<figure id="fcea"><img alt="" decoding="async" height="28" loading="lazy" src="/assets/posts/56aa6529f5267d81.png" width="445"/><figcaption>Adaptive Covariance</figcaption></figure>
+<p id="20e7"><em>S_d</em> depends on the dimension ‘<em>d</em>’, epsilon is a very small positive number, and I_d is the d-dimensional identity matrix. There is an initial burn-in period till when we start adapting the covariance — till then we can use a first guess <em>C_0</em> (a positive definite matrix). We can also tune the burn-in period <em>t_0 </em>— a larger number would mean a more conservative approach and the effects of the burn in will be slowly felt, and vice versa would mean a more aggressive approach.</p>
+<figure id="bfb8"><img alt="" decoding="async" height="68" loading="lazy" src="/assets/posts/00f0e79ff20bdd10.png" width="529"/><figcaption>t_0 is the burn-in period for the adaptation to start</figcaption></figure>
+<p id="7548">Epsilon just exists to make sure that the <em>C_t </em>matrix doesn’t become singular eventually. There are a couple of thumb rules to choose the values of the ‘<em>s_d</em>’ parameter.</p>
+<p id="8090">The paper treats this algorithm further and goes into proving it has thr right ergodic properties, and if you are interested I urge you to go through the manuscript which is very well written.</p>
+<p id="bee9">However, here we will focus on a hands-on implementation of this algorithm with code — we will try to estimate something called as the Banana distribution.</p>
+<p id="20b8">Think its a weird name for a probability distribution? Well, not really! Check out my last story on Metropolis Hastings algorithm, and you will see it actually looks like a banana!</p>
+<figure id="ac70"><img alt="" decoding="async" height="348" loading="lazy" src="/assets/posts/e81e32bb4a691c85.png" width="700"/><figcaption>Banana Distribution</figcaption></figure>
+<hr/>
+<h3 id="b036">The Code</h3>
+<p id="9364">As always, Gemini 3.1 Pro will write much better than me, all I am trying to present here is to how about thinking what goes into writing good code.</p>
+<p id="f570">After all, outsourcing everything to AI won’t give you an edge in the long term. Your thinking and intuition, should not be outsourced (even if it LLMs now are capable enough)</p>
+<p id="3d04">Let’s import some libraries:</p>
+<pre id="dcf5"><code class="language-python"><span class="hljs-keyword">import</span> numpy <span class="hljs-keyword">as</span> np
+<span class="hljs-keyword">import</span> matplotlib.pyplot <span class="hljs-keyword">as</span> plt
+<span class="hljs-keyword">import</span> scipy
+<span class="hljs-keyword">import</span> pandas <span class="hljs-keyword">as</span> pd
+<span class="hljs-keyword">from</span> scipy <span class="hljs-keyword">import</span> stats
+<span class="hljs-keyword">from</span> scipy.integrate <span class="hljs-keyword">import</span> odeint <span class="hljs-comment"># for reference trajectory generation</span>
+<span class="hljs-keyword">from</span> scipy.integrate <span class="hljs-keyword">import</span> solve_ivp <span class="hljs-comment"># for reference trajectory generation</span>
+<span class="hljs-keyword">from</span> tqdm <span class="hljs-keyword">import</span> tqdm
+<span class="hljs-keyword">from</span> statsmodels.graphics.tsaplots <span class="hljs-keyword">import</span> plot_acf
+<span class="hljs-keyword">from</span> statsmodels.tsa.stattools <span class="hljs-keyword">import</span> acf
+<span class="hljs-keyword">import</span> pickle
+<span class="hljs-keyword">import</span> statsmodels.api <span class="hljs-keyword">as</span> sm</code></pre>
+<p id="0078">Here is a simple, well documented Adaptive Metropolis Hastings algorithm.</p>
+<blockquote id="f58f"><em>Caution! This is not </em>optimized <em>code. My intent here is </em>not <em>to present good coding skills, but present mathematical concepts and physics and hands on examples in simple code.</em></blockquote>
+<pre id="f40c"><code class="language-python"><span class="hljs-string">"""
+Inputs:
+initial_val: initial value of the chain, a 2D vector
+proposal_covar: initial proposal covariance, a 2x2 matrix
+k: number of iterations to run the chain for
+burnpercent: percentage of samples to discard from the start of the chain as burn-in
+target_density: a function which takes in a 2D vector and returns the target density at that point
+t0: percentage of iterations after which to start adapting the proposal covariance
+epsilon: a small positive constant to add to the diagonal of the covariance matrix for numerical stability
+
+Process:
+Runs the adaptive MH simulation algorithm for k iterations
+the first t0 iterations are run with initial guess covariance
+The next iterations are run with the adaptive covariance formula
+
+Outputs:
+samples: the samples generated by the chain after discarding burn-in samples, a 2D
+array of shape (num_samples, 2)
+accepted: the number of accepted samples in the chain
+rejected: the number of rejected samples in the chain
+"""</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title">Adaptive_Metropolis_Hastings</span>(<span class="hljs-params">initial_val: np.ndarray,
+                                 C0: np.ndarray,
+                                 k: <span class="hljs-built_in">int</span>,
+                                 burnpercent: <span class="hljs-built_in">float</span>,
+                                 target_density: <span class="hljs-built_in">callable</span>,
+                                 t0: <span class="hljs-built_in">int</span>,
+                                 epsilon: <span class="hljs-built_in">float</span></span>) -&gt; <span class="hljs-type">Tuple</span>[np.ndarray, <span class="hljs-built_in">int</span>, <span class="hljs-built_in">int</span>]:
+
+    <span class="hljs-comment"># define variables which count the number of accepted and rejected samples</span>
+    accepted, rejected = <span class="hljs-number">0</span>, <span class="hljs-number">0</span>
+
+    <span class="hljs-comment"># define a holding array for samples, and initialize with the initial value</span>
+    samples = np.zeros((k, <span class="hljs-number">2</span>))
+    samples[<span class="hljs-number">0</span>] = initial_val
+
+    <span class="hljs-comment"># define burn index: how many samples to discard from the start of the chain</span>
+    burn = <span class="hljs-built_in">int</span>(burnpercent * k/<span class="hljs-number">100</span>)
+
+    <span class="hljs-comment"># define adaptation time</span>
+    t0 = <span class="hljs-built_in">int</span>(k*t0/<span class="hljs-number">100</span>)
+
+    <span class="hljs-comment"># start the sampling loop</span>
+    <span class="hljs-string">"""
+    For the first t0 iterations, we will use the initial proposal covariance C_0
+    After t0 onwards, we will use the adaptive C_t formula
+    """</span>
+    <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> tqdm(<span class="hljs-built_in">range</span>(t0)):
+
+        <span class="hljs-comment"># generate next sample from the proposal distribution</span>
+        next_sample = stats.multivariate_normal.rvs(mean=samples[j], cov=C0)
+
+        <span class="hljs-comment"># compute the target density ratio i.e p(next_sample)/p(current_sample)</span>
+        target_ratio = target_density(next_sample)/target_density(samples[j])
+
+        <span class="hljs-comment"># compute the proposal density ratio i.e q(next_sample | current_sample)/q(current_sample | next_sample)</span>
+        proposal_next_given_curr = stats.multivariate_normal.pdf(next_sample, mean=samples[j], cov=C0)
+        proposal_curr_given_next = stats.multivariate_normal.pdf(samples[j], mean=next_sample, cov=C0)
+        proposal_ratio = proposal_next_given_curr/proposal_curr_given_next
+
+        <span class="hljs-comment"># compute alpha: acceptance probability</span>
+        alpha = <span class="hljs-built_in">min</span>(<span class="hljs-number">1</span>, target_ratio * proposal_ratio)
+
+        <span class="hljs-comment"># accept candidate, i.e store curr = cand with probability alpha</span>
+        <span class="hljs-keyword">if</span> np.random.uniform() &lt; alpha:
+          <span class="hljs-comment"># accept the next sample, add it to samples and increment accepted count</span>
+          samples[j+<span class="hljs-number">1</span>] = next_sample
+          accepted += <span class="hljs-number">1</span>
+        <span class="hljs-keyword">else</span>:
+          <span class="hljs-comment"># reject the next sample, add current sample to samples again and increment rejected count</span>
+          samples[j+<span class="hljs-number">1</span>] = samples[j]
+          rejected += <span class="hljs-number">1</span>
+
+    <span class="hljs-comment"># define parameters for Adaptive Metropolis</span>
+    d = <span class="hljs-number">2</span> <span class="hljs-comment"># dimension of the random variable</span>
+    sd = (<span class="hljs-number">2.4</span>**<span class="hljs-number">2</span>)/d
+    Id = np.eye(d) <span class="hljs-comment"># d-dimensional identity matrix</span>
+
+    <span class="hljs-comment"># adaptive part of the algorithm, from t0 to k-1 </span>
+    <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> tqdm(<span class="hljs-built_in">range</span>(t0, k-<span class="hljs-number">1</span>)):
+
+        <span class="hljs-comment"># update covariance</span>
+        Ct = sd * np.cov(np.array(samples[:j]).T) + sd * epsilon * Id
+
+        <span class="hljs-comment"># generate next sample from the proposal</span>
+        next_sample = stats.multivariate_normal.rvs(mean=samples[j], cov=Ct)
+
+        <span class="hljs-comment"># compute the target density ratio i.e p(next_sample)/p(current_sample)</span>
+        target_ratio = target_density(next_sample)/target_density(samples[j])
+
+        <span class="hljs-comment"># compute the proposal density ratio i.e q(next_sample | current_sample)/q(current_sample | next_sample)</span>
+        proposal_next_given_curr = stats.multivariate_normal.pdf(next_sample, mean=samples[j], cov=Ct)
+        proposal_curr_given_next = stats.multivariate_normal.pdf(samples[j], mean=next_sample, cov=Ct)
+        proposal_ratio = proposal_next_given_curr/proposal_curr_given_next
+
+        <span class="hljs-comment"># compute alpha</span>
+        alpha = <span class="hljs-built_in">min</span>(<span class="hljs-number">1</span>, target_ratio * proposal_ratio)
+
+        <span class="hljs-comment"># accept candidate, i.e store curr = cand with probability alpha</span>
+        <span class="hljs-keyword">if</span> np.random.uniform() &lt; alpha:
+          <span class="hljs-comment"># accept the next sample, add it to samples</span>
+          samples[j+<span class="hljs-number">1</span>] = next_sample
+          accepted += <span class="hljs-number">1</span>
+        <span class="hljs-keyword">else</span>:
+          <span class="hljs-comment"># reject the next sample, add current sample to samples again</span>
+          samples[j+<span class="hljs-number">1</span>] = samples[j]
+          rejected += <span class="hljs-number">1</span>
+
+    <span class="hljs-comment"># return the samples after burn-in</span>
+    samples = np.array(samples)
+    <span class="hljs-keyword">return</span> samples[burn:], accepted, rejected</code></pre>
+<pre id="4894"><code class="language-python">Adaptive_MH_chain, \
+AMH_accepted, \
+AMH_rejected = Adaptive_Metropolis_Hastings(initial_val=np.array([<span class="hljs-number">0.3</span>, <span class="hljs-number">0.3</span>]),
+                                            C0=np.eye(<span class="hljs-number">2</span>),&#32;
+                                            k=<span class="hljs-number">100000</span>,&#32;
+                                            burnpercent=<span class="hljs-number">20</span>,&#32;
+                                            target_density=target_banana,&#32;
+                                            t0=<span class="hljs-number">30</span>,&#32;
+                                            epsilon=<span class="hljs-number">0.1</span>)</code></pre>
+<pre id="1230"><code class="language-bash"><span class="hljs-comment"># plot a 2D histogram of MH_chain, add titles, colorbars, also plot the known posterior, overlay on top of each other</span>
+fig, ax = plt.subplots(figsize=(10, 10))
+ax.hist2d(Adaptive_MH_chain[:, 0], Adaptive_MH_chain[:, 1], bins=100, cmap=<span class="hljs-string">'Blues'</span>)
+ax.set_title(<span class="hljs-string">'Adaptive MH Chain'</span>)
+ax.set_xlabel(<span class="hljs-string">'x1'</span>)
+ax.set_ylabel(<span class="hljs-string">'x2'</span>)
+plt.show()</code></pre>
+<p id="21fa">Here’s a plot we have of the estimated banana distribution</p>
+<figure id="3bfb"><img alt="" decoding="async" height="855" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*e549E8gYv-GLFq5XDuKU2A.png" width="866"/><figcaption>Estimated Banana Distribution using Adaptive Metropolis Hastings</figcaption></figure>
+<p id="2ae7">Let’s plot the marginals (basically dissect the banana distribution in the x and y plane) to see how their transverse sections look.</p>
+<figure id="279d"><img alt="" decoding="async" height="799" loading="lazy" src="/assets/posts/e85604e86ca481e2.png" width="800"/><figcaption>1D and 2D marginals for the Adaptive MH chain Banana Distribution</figcaption></figure>
+<p id="fdf5">Marginals offer a great way to visually inspect the MH chain and look if to verify if the chain has successfully converged to the target density. Plotting the marginals allows us to see if the adaptive process has “settled” into the correct posterior shape. It also reveals if the adaptation is effectively exploring the parameter space. A skewed marginal plot often indicates poor mixing. We can also determine if the adaptation (burn-in period) was sufficient.</p>
+<hr/>
+<p id="881b">Alright! That was all in this story — we will further explore the Metropolis Hastings family of algorithms. We have Delayed Rejection — another variant of the MH family, and a combined variant where Delayed Rejection is coupled with adaptation. I know this is a bit difficult and daunting, but I will try my best to explain stuff to the best of my ability.</p>
+<blockquote id="4aff">If this technical deep-dive helped you solve a problem, consider supporting my work via <a href="http://paypal.me/SohamPhanse">Paypal</a>. It helps me keep these guides ad-free!</blockquote>
+<p id="2e39">If you did, show some love — hit the clap button and subscribe to my profile and email notifications for more deep dives into math, code, and nature. Until next time, take care!</p>

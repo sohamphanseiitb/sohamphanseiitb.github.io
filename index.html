@@ -1,42 +1,28 @@
 ---
 layout: default
+section: posts
 ---
-<section class="hero" aria-labelledby="intro-title">
-  <div class="hero-copy">
-    <p class="eyebrow"><span></span> Controls · Robotics · Autonomy</p>
-    <h1 id="intro-title">Soham Phanse<span>.</span></h1>
-    <p class="hero-description">I build software that helps physical systems sense, decide, and act. My projects span state estimation, autonomous driving, and UAV fleet research.</p>
-    <div class="hero-actions">
-      <a class="button button-primary" href="{{ '/projects/' | relative_url }}">Explore projects <span aria-hidden="true">→</span></a>
-      <a class="button button-secondary" href="{{ '/publications/' | relative_url }}">Read my writing <span aria-hidden="true">→</span></a>
-    </div>
+<section class="blog-intro" aria-labelledby="intro-title">
+  <div>
+    <p class="eyebrow">Controls · Robotics · Autonomy</p>
+    <h1 id="intro-title">Notes on intelligent systems.</h1>
+    <p>I'm Soham Phanse. I write about the mathematics, algorithms and code behind state estimation, control and learning in autonomous systems.</p>
+    <a class="text-link" href="{{ '/about/' | relative_url }}">A little about me <span aria-hidden="true">→</span></a>
   </div>
-  <figure class="profile">
-    <img class="profile-photo" src="{{ site.author.avatar | relative_url }}" width="352" height="198" alt="Soham Phanse on a hike in the mountains">
-  </figure>
+  <a class="intro-photo" href="{{ '/about/' | relative_url }}" aria-label="About Soham Phanse">
+    <img class="profile-photo" src="{{ site.author.avatar | relative_url }}" width="176" height="140" alt="Soham Phanse hiking in the mountains">
+  </a>
 </section>
 
-<section class="home-section" aria-labelledby="projects-title">
+<section class="home-section" aria-labelledby="posts-title">
   <div class="section-heading">
-    <h2 id="projects-title">Selected projects</h2>
-    <a class="text-link" href="{{ '/projects/' | relative_url }}">All projects <span aria-hidden="true">→</span></a>
+    <h2 id="posts-title">Latest posts</h2>
+    <a class="text-link" href="{{ '/publications/' | relative_url }}">Full archive <span aria-hidden="true">→</span></a>
   </div>
-  <div class="project-grid">
-    {% for project in site.data.projects limit: 3 %}
-      {% include project-card.html project=project %}
+  <ol class="post-feed">
+    {% for post in site.posts limit: 10 %}
+      {% include post-preview.html post=post %}
     {% endfor %}
-  </div>
-</section>
-
-<section class="home-section" aria-labelledby="writing-title">
-  <div class="section-heading">
-    <h2 id="writing-title">Recent writing</h2>
-    <a class="text-link" href="{{ '/publications/' | relative_url }}">Writing archive <span aria-hidden="true">→</span></a>
-  </div>
-  <ul class="article-list">
-    {% assign articles = site.data.writing | sort: "date" | reverse %}
-    {% for article in articles limit: 3 %}
-      {% include article-row.html article=article %}
-    {% endfor %}
-  </ul>
+  </ol>
+  <a class="archive-link" href="{{ '/publications/' | relative_url }}">All {{ site.posts.size }} posts <span aria-hidden="true">→</span></a>
 </section>

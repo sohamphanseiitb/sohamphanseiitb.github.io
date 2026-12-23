@@ -1,6 +1,7 @@
 ---
 layout: single
 title: "Experience"
+section: about
 permalink: /experience/
 ---
 

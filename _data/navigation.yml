@@ -1,16 +1,13 @@
 main:
-  - title: Overview
+  - title: Posts
     url: /
-    icon: "⌂"
-  - title: Projects
-    url: /projects/
-    icon: "◇"
-  - title: Writing
+    section: posts
+  - title: Archive
     url: /publications/
-    icon: "≡"
-  - title: Experience
-    url: /experience/
-    icon: "▤"
-  - title: Education
-    url: /education/
-    icon: "□"
+    section: archive
+  - title: Topics
+    url: /topics/
+    section: topics
+  - title: About
+    url: /about/
+    section: about

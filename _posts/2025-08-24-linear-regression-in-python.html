@@ -1,0 +1,118 @@
+---
+title: 'Machine Learning Part 1: Linear Regression in Python'
+topic: Machine Learning
+summary: A first-principles introduction to linear regression, connecting the mathematical model and its fitting
+  procedure to a practical Python implementation.
+excerpt: A first-principles introduction to linear regression, connecting the mathematical model and its fitting
+  procedure to a practical Python implementation.
+reading_time: 7
+medium_url: https://medium.com/@soham.phanse/machine-learning-part-1-linear-regression-in-python-646d6a252d25
+medium_id: 646d6a252d25
+render_with_liquid: false
+permalink: /posts/linear-regression-in-python/
+---
+
+<p id="3349"><span>M</span>achine learning? The current craze, crazier than the internet. Deep learning, Generative models, reinforcement learning, humanoids, self driving cars etc. At all of its base, is pure optimization. All this starts with the simple linear regression, and everything builds on top of it, to achieve something magical.</p>
+<p id="53ed">In this article, we dive deep into the gory details of the Linear regression algorithm, and work out through an example to get a clearer picture. I thank Prof. Michael Bourke from the Monash University for his lectures on linear regression during his lectures on Computer Vision in the Spring of 2023. The material for this blog is something I have derived from his class notes, which undoubtedly have helped me get introduced to the complex yet extremely interesting topic of Computer Vision. Lets get started!</p>
+<h2 id="5a16">Linear Regression</h2>
+<p id="64c0"><em>Linear regression</em>, as the name implies, will find the best fit line (or plane, if its a 3D space, or a hyper-plane if its an even higher dimensional space), between the <em>independent </em>and the <em>dependent </em>variable (i.e. input data, and target output). There can be univariate linear regression, as well as multi-variate ones, where univariate means that the dependent variable y only depends on 1 independent variable. The linear regression model, in this case, has to find the relationship between these variables.</p>
+<figure id="e67b"><img alt="" decoding="async" height="1213" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*xi3LKpSToyO7QQdBwpoAeA.png" width="1508"/><figcaption>Linear Regression; Courtesy of Prof. Michael Bourke</figcaption></figure>
+<p id="7497">As shown above, linear regression can be understood as finding the best fitting straight line (or plane in multi-dimensional spaces) through the training examples. What are training examples? They are the data points for which we aim to fit a linear model — or the best fitting line, also called the <strong>regression line, </strong>and the vertical lines from the regression line to the training examples are the so-called <strong>offsets</strong> or <strong>residuals</strong> — the errors of our prediction.</p>
+<p id="64ae">Let’s work through an example using a database on a study of life expectancy around the globe.</p>
+<pre id="e2a8"><code class="language-python"><span class="hljs-comment"># As always, we first import several libraries that will be helpful to solve the tasks</span>
+<span class="hljs-keyword">import</span> matplotlib.pyplot <span class="hljs-keyword">as</span> plt
+<span class="hljs-keyword">import</span> numpy <span class="hljs-keyword">as</span> np
+<span class="hljs-keyword">from</span> matplotlib <span class="hljs-keyword">import</span> cm</code></pre>
+<h3 id="5095">Step 1: Linear Regression</h3>
+<p id="8533">We begin with a simple example of univariate linear regression. Suppose that we are statistical consultants and want to investigate the factors (i.e. Alcohol, BMI, GDP) affecting life expectancy. We will seek to fit a univariate linear regression model, with <em>‘Life expectancy’</em> as the response <strong><em>y </em></strong>and ‘<em>Alcohol, BMI,</em> or <em>GDP</em>’ as the input <strong><em>x</em></strong><em>. </em>The linear relationship between <strong><em>x</em></strong> and <strong><em>y</em></strong> can be written as:</p>
+<figure id="c4dc"><img alt="Figure 2 from Machine Learning Part 1: Linear Regression in Python" decoding="async" height="57" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*e-GKrsFrhvhomLeRKIzQlA.png" width="235"/></figure>
+<p id="1126">Lets load the data we have got:</p>
+<pre id="e1e5"><code class="language-ini"><span class="hljs-comment"># === Task1 ===</span>
+<span class="hljs-comment"># Alcohol data: task1_alc.npy</span>
+<span class="hljs-comment"># BMI data:     task1_bmi.npy</span>
+<span class="hljs-comment"># GDP data:     task1_gdp.npy</span>
+<span class="hljs-comment"># Life expect.: task1_lifeexpt.npy</span>
+
+<span class="hljs-comment"># using Google Colab hence using a different image address</span>
+
+<span class="hljs-comment"># Load data from drive, all are column vectors</span>
+<span class="hljs-attr">X_alc</span> = np.load(<span class="hljs-string">'task1_alc.npy'</span>)
+<span class="hljs-attr">X_bmi</span> = np.load(<span class="hljs-string">'task1_bmi.npy'</span>)
+<span class="hljs-attr">X_gdp</span> = np.load(<span class="hljs-string">'task1_gdp.npy'</span>)
+<span class="hljs-attr">Y</span> = np.load(<span class="hljs-string">'task1_lifeexpt.npy'</span>)</code></pre>
+<h3 id="ab41">Step 2: Define the Regression Function</h3>
+<p id="4277">If you see we are using the following expression for solving for W.</p>
+<figure id="24c9"><img alt="Figure 3 from Machine Learning Part 1: Linear Regression in Python" decoding="async" height="34" loading="lazy" src="/assets/posts/60138874831a4b9e.png" width="225"/></figure>
+<p id="c1d1">Lets backward derive this same equation to check if we can reach the linear relationship between <strong>X</strong> and <strong>Y</strong>.</p>
+<figure id="f5ab"><img alt="" decoding="async" height="285" loading="lazy" src="/assets/posts/350c768d3cd51daf.png" width="376"/><figcaption>W is the augmented weight matrix, Y is the output, and X is the data</figcaption></figure>
+<pre id="88ce"><code class="language-ruby"><span class="hljs-keyword">def</span> <span class="hljs-title">linearRegression_cof</span>(<span class="hljs-params">X, Y</span>):
+
+    <span class="hljs-comment"># Inputs: X - For a univariate case, this will be m * 1, for multivariate, this will be m * n</span>
+    <span class="hljs-comment">#         Y - For a univariate case, this will be m * 1, for multivariate, this will be m * p</span>
+    <span class="hljs-comment"># Output: The coefficients of the linear regression model: n+1 * p</span>
+
+    <span class="hljs-comment">## We already have, W* = INV(XTX)XTY</span>
+
+    <span class="hljs-comment"># Step 1: augment the X matrix</span>
+    <span class="hljs-comment"># xr, xc = np.shape(X)</span>
+    <span class="hljs-comment"># X = np.concatenate((np.ones((xr, 1)), X), axis=1)</span>
+
+    <span class="hljs-comment"># Step 2: Construct weight vector</span>
+    W = np.linalg.pinv(X.T<span class="hljs-variable">@X</span>)<span class="hljs-variable">@X</span>.T<span class="hljs-variable">@Y</span>
+
+    <span class="hljs-keyword">return</span> W</code></pre>
+<pre id="f5ef"><code class="language-ini"><span class="hljs-attr">walc</span> = linearRegression_cof(X_alc,Y)
+<span class="hljs-attr">wbmi</span> = linearRegression_cof(X_bmi, Y)</code></pre>
+<p id="634a">Lets dive this into more detail. What is happening exactly — where did we get the expression of W from? We assume a linear model:</p>
+<figure id="ca3b"><img alt="Figure 5 from Machine Learning Part 1: Linear Regression in Python" decoding="async" height="31" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*n09NWQhlFr7MFVPBj4Xmlw.png" width="147"/></figure>
+<p id="51a9">where, Y is the vector of outputs, X is the design matrix (rows are samples, columns are features), and W is the vector of coefficients (the parameters we want), and finally ϵ is the error vector. The goal is to find W that minimizes the <strong>sum of squared errors</strong>:</p>
+<figure id="6cd1"><img alt="Figure 6 from Machine Learning Part 1: Linear Regression in Python" decoding="async" height="43" loading="lazy" src="/assets/posts/35efebd63ccfa2ad.png" width="475"/></figure>
+<p id="3cfb">To minimize functions, as we know, take the gradient of the function and set it to zero. The minimizer argument will make the cost function value zero, as well as, the second derivative will be negative.</p>
+<figure id="bd9b"><img alt="Figure 7 from Machine Learning Part 1: Linear Regression in Python" decoding="async" height="174" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*Yj_eQonwSSVdL87QDmvLkA.png" width="424"/></figure>
+<p id="65a0">That’s what we get at the last, which is exactly what we derived in the regression step. Hence, optimization and first principles, help in solving for W to find the best fit model. As you will see, optimization is at the very core of advanced concepts like deep learning, reinforcement learning. All the paradigms are about optimizing parameters in models, just that the models keep getting complex as we progress.</p>
+<h3 id="c106">Step 3: Define the prediction function</h3>
+<p id="daf0">Now that the regression model is defined, lets define a prediction function which will take the model co-efficients, and then use them to propagate the test points from the input space to the output space.</p>
+<pre id="efb1"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">predict</span>(<span class="hljs-params">X, w</span>):
+
+    <span class="hljs-string">"""
+    # This is for a univariate case
+    # Inputs: x - input data: each row corresponds to a data point, each column is a feature
+    #           - shape of x, m * n: m data points, each with n parameters
+    #         w - Coefficients for the linear regression model, send as row vector, each value is one parameter
+    #           - shape of w, n+1*p
+    # Output: y - The predicted values based on x and w
+    #           - shape of y, p * m
+    """</span>
+
+    <span class="hljs-comment"># Step 1: Augment the X vector</span>
+    xr, xc = np.shape(X)
+    X = np.concatenate((np.ones((xr, <span class="hljs-number">1</span>)), X), axis=<span class="hljs-number">1</span>)
+
+    <span class="hljs-comment"># Step 2: Predict</span>
+    Y = X@w
+
+    <span class="hljs-keyword">return</span> Y</code></pre>
+<h3 id="9f3c">Step 4: Visualize</h3>
+<pre id="3193"><code class="language-rust">Yalc = <span class="hljs-title">predict</span>(X_alc, walc)
+Ybmi = <span class="hljs-title">predict</span>(X_bmi, wbmi)
+
+fig, ax = plt.<span class="hljs-title">subplots</span>(<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, figsize=(<span class="hljs-number">15</span>, <span class="hljs-number">5</span>))
+ax[<span class="hljs-number">0</span>].<span class="hljs-title">plot</span>(X_alc, Yalc, label=<span class="hljs-symbol">'Regression</span> Curve')
+ax[<span class="hljs-number">0</span>].<span class="hljs-title">scatter</span>(X_alc, Y)
+ax[<span class="hljs-number">0</span>].<span class="hljs-title">set_xlabel</span>(<span class="hljs-symbol">'X</span> data <span class="hljs-keyword">for</span> <span class="hljs-title">Alcohol</span> Parameter')
+ax[<span class="hljs-number">0</span>].<span class="hljs-title">set_ylabel</span>(<span class="hljs-symbol">'Life</span> expentancy <span class="hljs-keyword">in</span> years')
+ax[<span class="hljs-number">0</span>].<span class="hljs-title">set_title</span>(<span class="hljs-symbol">'Regression</span> : Life Expentancy vs Alcohol Intake')
+
+ax[<span class="hljs-number">1</span>].<span class="hljs-title">plot</span>(X_bmi, Ybmi, label=<span class="hljs-symbol">'Regression</span> Curve')
+ax[<span class="hljs-number">1</span>].<span class="hljs-title">scatter</span>(X_bmi, Y)
+ax[<span class="hljs-number">1</span>].<span class="hljs-title">set_xlabel</span>(<span class="hljs-symbol">'X</span> data <span class="hljs-keyword">for</span> <span class="hljs-title">Body</span> Mass index')
+ax[<span class="hljs-number">1</span>].<span class="hljs-title">set_ylabel</span>(<span class="hljs-symbol">'Life</span> expentancy <span class="hljs-keyword">in</span> years')
+ax[<span class="hljs-number">1</span>].<span class="hljs-title">set_title</span>(<span class="hljs-symbol">'Regression</span> : Life Expentancy vs Body Mass Index');</code></pre>
+<figure id="12f2"><img alt="Figure 8 from Machine Learning Part 1: Linear Regression in Python" decoding="async" height="470" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*tUu0uD9PRZrFRbR2slRYFw.png" width="1229"/></figure>
+<h3 id="01f2">Step 5: Interpretations and Conclusions</h3>
+<p id="853e">The model predicts the life expentancy w.r.t. to alcohol intake and body mass index. However it can be seen that a lot of data points don’t exactly agree with the linear relation. To use this model to make predictions would mean a lot of approximation to real data. Speaking in general, the model will be able to predict the life expectancy in a qualitative sense, as in from the slop of the graph we know that the <em>co-relation is positive</em>, i.e. as the alcohol intake/BMI increases the life expectancy increases <em>as per the data</em>.</p>
+<p id="5616">However, it is counter-intuitive, as far as medical research suggests, the life expectancy decreases with increased alcohol intake and body mass index. The main reason behind this is the sample size. Since this data is related to human health, the dataset is too small to make conclusive predictions. Also, the data lacks quality, it doesn’t talk about the genetics, environmental factors, eating habits, gender, age, other medical illness and various other parameters which life expectancy depends upon. Hence it is not always advisable to blindly use regression models for predicting phenomena.</p>
+<p id="ae88">The reason for this particular <em>counter-intuitive</em> dependency in this dataset would be due to the sample size or better put as ‘sampling bias’ when the sample doesn’t uniformly represent all sections of the human population and lack of other features in the data. There might be some errors in collecting data measurement which are unknown.</p>
+<p id="0be1">Now, to extend the univariate regression, we can also use the multivariate regression, where the design matrix X contains data related both to alcohol intake and body mass index, and find new model co-efficients. How do we decide, which parameters are the most critical, which ones should be used in training, and which ones shouldn’t? Parameters like the quality of fit, SSR (Sum of Squared residuals) or SST (Sum of squared totals) will help.</p>
+<p id="54c9">Well, that’s all folks. Next time, we will explore using linear regression for noise reduction in images — a simple application of linear models in computer vision! See y’all next time!</p>
+<p id="48e2">If you like my stories, don’t forget to subscribe, and leave a comment. Your comments give me the motivation to write more about what I like doing, and perhaps add value to what you are doing!</p>

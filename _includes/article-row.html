@@ -1,8 +1,9 @@
-<li class="article-item" data-topic="{{ include.article.topic | escape }}">
-  <a class="article-row" href="{{ include.article.url | escape }}">
+{% assign destination = include.article.url | relative_url %}
+<li class="article-item" data-topic="{{ include.article.topic | escape }}" data-summary="{{ include.article.summary | escape }}">
+  <a class="article-row" href="{{ destination | escape }}">
     <span class="article-title">{{ include.article.title | escape }}</span>
     <span class="article-topic">{{ include.article.topic }}</span>
-    <time datetime="{{ include.article.date }}">{{ include.article.date | date: "%b %Y" }}</time>
-    <span class="external-arrow" aria-hidden="true">↗</span>
+    <time datetime="{{ include.article.date | date_to_xmlschema }}">{{ include.article.date | date: "%b %-d" }}</time>
+    <span class="external-arrow" aria-hidden="true">→</span>
   </a>
 </li>

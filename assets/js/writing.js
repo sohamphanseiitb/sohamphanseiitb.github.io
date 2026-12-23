@@ -4,11 +4,12 @@ const topic = document.querySelector("#article-topic");
 const articles = [...document.querySelectorAll("#article-list .article-item")];
 const count = document.querySelector("#article-count");
 const empty = document.querySelector("#article-empty");
+const groups = [...document.querySelectorAll("[data-archive-group]")];
 
 const searchableArticles = articles.map((element) => ({
   element,
   topic: element.dataset.topic,
-  text: element.querySelector(".article-row").textContent.toLowerCase().replace(/\s+/g, " "),
+  text: `${element.textContent} ${element.dataset.summary}`.toLowerCase().replace(/\s+/g, " "),
 }));
 
 function filterArticles() {
@@ -21,6 +22,10 @@ function filterArticles() {
     const matches = matchesTopic && matchesQuery;
     article.element.hidden = !matches;
     visible += Number(matches);
+  }
+
+  for (const group of groups) {
+    group.hidden = !group.querySelector(".article-item:not([hidden])");
   }
 
   count.textContent = `${visible} ${visible === 1 ? "article" : "articles"}`;

@@ -1,0 +1,29 @@
+---
+layout: default
+title: Topics
+section: topics
+permalink: /topics/
+excerpt: Browse technical articles by subject.
+---
+<header class="page-heading">
+  <h1>Topics</h1>
+  <p>Explore the subjects I keep coming back to.</p>
+</header>
+
+{% assign topics = site.posts | group_by: "topic" | sort: "name" %}
+<nav class="topic-index" aria-label="Article topics">
+  {% for topic in topics %}
+    <a href="#{{ topic.name | slugify }}">{{ topic.name | escape }} <span>{{ topic.size }}</span></a>
+  {% endfor %}
+</nav>
+
+{% for topic in topics %}
+  <section class="archive-group topic-group" id="{{ topic.name | slugify }}">
+    <h2>{{ topic.name | escape }}</h2>
+    <ul class="article-list">
+      {% for post in topic.items %}
+        {% include article-row.html article=post %}
+      {% endfor %}
+    </ul>
+  </section>
+{% endfor %}

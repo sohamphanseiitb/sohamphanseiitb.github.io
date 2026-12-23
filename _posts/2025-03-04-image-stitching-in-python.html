@@ -1,0 +1,528 @@
+---
+title: 'Computer Vision Explained in Python: Part 2: Image Stitching'
+topic: Computer Vision
+summary: The mathematics behind combining overlapping images into a single view, from image transformations to the
+  Python implementation of an image-stitching workflow.
+excerpt: The mathematics behind combining overlapping images into a single view, from image transformations to the
+  Python implementation of an image-stitching workflow.
+reading_time: 19
+medium_url: https://medium.com/ai-in-plain-english/geometric-computer-vision-part-2-image-stitching-in-python-b118fdc3d194
+medium_id: b118fdc3d194
+render_with_liquid: false
+permalink: /posts/image-stitching-in-python/
+---
+
+<figure id="2f6f"><img alt="" decoding="async" height="405" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*WKhUZXn-KkZ_JN-3iB83rQ.jpeg" width="720"/><figcaption>Image Courtesy: <a href="https://online.stanford.edu/courses/cs231n-deep-learning-computer-vision">https://online.stanford.edu/courses/cs231n-deep-learning-computer-vision</a></figcaption></figure>
+<p id="a894">Hey everyone! Last time, we explored one of the fundamental topics in geometric computer vision applications: Canny edge detection. In this post, we will explore an interesting application of computer vision: <strong>Image Stitching</strong>. It can be used in various applications, like <em>image reconstruction</em> and creating <em>panoramas</em> from individual images. Why wait? Let's go on to it!</p>
+<p id="b853">We will use Python and some libraries like numpy, openCV, and Matplotlib; however, all the functional parts of the codes will be hard-coded, and ready-to-use functions from OpenCV will not be used. Before starting our code, let's import the libraries into our code:</p>
+<pre id="99f5"><code class="language-python"><span class="hljs-keyword">import</span> os
+<span class="hljs-keyword">import</span> numpy <span class="hljs-keyword">as</span> np
+<span class="hljs-keyword">import</span> matplotlib.pyplot <span class="hljs-keyword">as</span> plt
+<span class="hljs-keyword">import</span> cv2 <span class="hljs-keyword">as</span> cv
+<span class="hljs-keyword">from</span> mpl_toolkits <span class="hljs-keyword">import</span> mplot3d
+<span class="hljs-keyword">import</span> seaborn <span class="hljs-keyword">as</span> sns
+<span class="hljs-keyword">import</span> copy</code></pre>
+<p id="f1ff">Now, before going to the processing, we write some <em>helper</em> functions that we can use later to save time and improve code readability and modularity.</p>
+<p id="db9d">The following function normalizes the intensity of the image — as you all know, an image can be treated as an array with each pixel having some values of RGB intensities; if the image is monochrome — then you only have one intensity value. The function calculates each color array's means and standard deviations; since we have three arrays corresponding to RGB, we have three means and three standard deviation values. Later, the image is normalized by subtracting the mean intensity from each pixel and dividing it by the standard deviation.</p>
+<pre id="24b7"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">normalize_image</span>(<span class="hljs-params">im_crop</span>):
+
+  <span class="hljs-string">'''
+  Function name: normalize_img
+  Function Description: Normalizes the intensity of the image with image mean and standard deviation
+  Input: Single image, dtype: numpy array
+  Output: Single image, dtype: numpy array
+  '''</span>
+&#32;&#32;
+  r_arr, g_arr, b_arr = im_crop[:, :, <span class="hljs-number">0</span>], im_crop[:, :, <span class="hljs-number">1</span>], im_crop[:, :, <span class="hljs-number">2</span>]
+
+  mu_red, mu_green, mu_blue = np.mean(r_arr), np.mean(g_arr), np.mean(b_arr)
+
+  sd_red, sd_green, sd_blue = np.std(r_arr), np.std(g_arr), np.std(b_arr)
+
+  im_op = <span class="hljs-number">1</span>/<span class="hljs-number">3</span>*((r_arr-mu_red)/sd_red + (g_arr-mu_green)/sd_green + (b_arr-mu_blue)/sd_blue)
+&#32;&#32;
+  <span class="hljs-keyword">return</span> im_op</code></pre>
+<p id="948e">Convolution is one of the fundamental and widely used operations in Image processing. Convolving an image with a suitably selected kernel lets us extract meaningful features, like vertical and horizontal edges, curved edges, and many other complex features like colors, textures, and surface finishes! The following code segment implements image convolution:</p>
+<pre id="e610"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">conv</span>(<span class="hljs-params">im, kernel, rloc, cloc, overide=<span class="hljs-number">0</span></span>):
+
+    <span class="hljs-string">"""
+    Function name: conv
+    Function description: performs convolution on the image/section of image provided with specified kernel
+    Input:
+    1. im: image on which convolution operation has to be performed, has to be normalized aprior
+    2. kernel: kernel to be used for performing convolution
+    3. rloc and cloc: location specification of rows and columns respectively, if convolution has to be applied to an image section
+            type: numpy array; specification: rloc = [row1, row2], cloc = [col1, col2] providing the beginning and ending rows and columns&#32;
+    4. override: used to override section level convolution operation of image
+            default value: 0, indicates the whole image has to be used for convolution
+            acceptable values: 1, indicates that an image section has to be used for convolution
+    """</span>
+
+    r1, r2 = rloc
+    c1, c2 = cloc
+
+    <span class="hljs-comment"># make a local deep copy of the image</span>
+    im2 = copy.deepcopy(im)
+    im2shape = np.shape(im2)
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># store the number of rows and columns in kernel</span>
+    (krows, kcols) = np.shape(kernel)
+
+    im = im[r1:r2, c1:c2]
+    imrows, imcols = <span class="hljs-built_in">abs</span>(r2-r1+<span class="hljs-number">1</span>), <span class="hljs-built_in">abs</span>(c2-c1+<span class="hljs-number">1</span>)
+    result_inter = np.zeros([imrows-krows+<span class="hljs-number">1</span>, imcols-kcols+<span class="hljs-number">1</span>])
+&#32;&#32;&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># convolution operation loop</span>
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(imrows-krows):
+      <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(imcols-kcols):
+        <span class="hljs-keyword">for</span> k <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(krows):
+          <span class="hljs-keyword">for</span> l <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(kcols):
+            result_inter[i, j] += im[i+k-<span class="hljs-number">1</span>, j+l-<span class="hljs-number">1</span>]*kernel[k, l]
+
+    <span class="hljs-comment"># now replace the pixels in the original image with the convolution operation results and then return</span>
+    im2[r1:r1+imrows-krows+<span class="hljs-number">1</span>, c1:c1+imcols-kcols+<span class="hljs-number">1</span>] = result_inter
+&#32;&#32;&#32;&#32;
+    <span class="hljs-keyword">return</span> im2</code></pre>
+<p id="05fc">Here are some more helper functions to make life easier when we need to plot images to show results and debugging</p>
+<pre id="2add"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">image_plot_assgn</span>(<span class="hljs-params">image_array, titles, overwrite_arg=<span class="hljs-number">0</span></span>):
+
+  <span class="hljs-string">'''
+  Customized Plotting Function
+  Function Name: image_plot_assgn
+  Function description: plots image in a pre-conditioned way, with extra formatting
+  Input:
+  1. image_array: An array of images
+  2. titles: An array of titles for the corresponding images
+  3. overwrite_arg: for handling cases where only 1 image is passed. Default value is 0, pass value 1 if only single image operation is required
+  Output: Plotted image
+  '''</span>
+
+  <span class="hljs-keyword">if</span> overwrite_arg==<span class="hljs-number">1</span>:
+    plt.figure(figsize=(<span class="hljs-number">15</span>, <span class="hljs-number">15</span>))
+    plt.imshow(image_array, cmap=<span class="hljs-string">'gray'</span>)
+    plt.title(titles, size=<span class="hljs-number">20</span>);
+    <span class="hljs-keyword">return</span>
+
+  shape = np.shape(titles)
+&#32;&#32;
+  <span class="hljs-keyword">if</span> <span class="hljs-built_in">len</span>(shape)==<span class="hljs-number">1</span>:
+    fig, ax = plt.subplots(<span class="hljs-number">1</span>, shape[<span class="hljs-number">0</span>], figsize=(<span class="hljs-number">20</span>, <span class="hljs-number">10</span>))
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(shape[<span class="hljs-number">0</span>]):
+      ax[i].imshow(image_array[i], cmap=<span class="hljs-string">'gray'</span>)
+      ax[i].set_title(titles[i], size=<span class="hljs-number">20</span>)
+
+  <span class="hljs-keyword">else</span>:
+    fig, ax = plt.subplots(shape[<span class="hljs-number">0</span>], shape[<span class="hljs-number">1</span>], figsize=(<span class="hljs-number">20</span>*shape[<span class="hljs-number">0</span>], <span class="hljs-number">10</span>*shape[<span class="hljs-number">1</span>]))
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(shape[<span class="hljs-number">0</span>]):
+      <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(shape[<span class="hljs-number">1</span>]):
+        ax[i, j].imshow(image_array[i, j], cmap=<span class="hljs-string">'gray'</span>)
+        ax[i, j].set_title(titles[i, j], size=<span class="hljs-number">20</span>)</code></pre>
+<pre id="7c0d"><code class="language-vbnet">def image_plot_assgn_2(img, points_array, titles, overwrite_arg, size, color, marker):
+
+  <span class="hljs-comment">'''</span>
+  Customized Plotting <span class="hljs-keyword">Function</span>
+  <span class="hljs-keyword">Function</span> Name: image_plot_assgn
+  <span class="hljs-keyword">Function</span> description: plots image <span class="hljs-keyword">in</span> a pre-conditioned way, <span class="hljs-keyword">with</span> extra formatting
+&#32;&#32;
+  Input:
+  <span class="hljs-number">1</span>. image_array: An array <span class="hljs-keyword">of</span> images
+  <span class="hljs-number">2</span>. points_array: An array <span class="hljs-keyword">of</span> arrays <span class="hljs-keyword">with</span> <span class="hljs-keyword">each</span> element array containing a <span class="hljs-keyword">set</span> <span class="hljs-keyword">of</span> points <span class="hljs-keyword">to</span> be plotted <span class="hljs-keyword">on</span> the corresponding image
+  <span class="hljs-number">3</span>. titles: An array <span class="hljs-keyword">of</span> titles <span class="hljs-keyword">for</span> the corresponding images
+  <span class="hljs-number">4</span>. overwrite_arg: <span class="hljs-keyword">for</span> handling cases <span class="hljs-keyword">where</span> only <span class="hljs-number">1</span> image <span class="hljs-built_in">is</span> passed. <span class="hljs-keyword">Default</span> value <span class="hljs-built_in">is</span> <span class="hljs-number">0</span>, pass value <span class="hljs-number">1</span> <span class="hljs-keyword">if</span> only <span class="hljs-type">single</span> image operation <span class="hljs-built_in">is</span> required
+  <span class="hljs-number">5</span>. size: size <span class="hljs-keyword">of</span> the points <span class="hljs-keyword">to</span> be plotted
+  <span class="hljs-number">6</span>. color: color <span class="hljs-keyword">of</span> the points <span class="hljs-keyword">to</span> be plotted
+  <span class="hljs-number">7</span>. marker: marker <span class="hljs-keyword">to</span> be used <span class="hljs-keyword">to</span> plot the points
+&#32;&#32;
+  Output: Plotted image
+  <span class="hljs-comment">'''</span>
+
+  <span class="hljs-keyword">if</span> overwrite_arg==<span class="hljs-number">1</span>:
+    plt.figure(figsize=(<span class="hljs-number">10</span>, <span class="hljs-number">10</span>))
+    plt.imshow(img, cmap=<span class="hljs-comment">'gray')</span>
+    plt.title(titles, size=<span class="hljs-number">20</span>)
+    plt.scatter(points_array[:, <span class="hljs-number">0</span>], points_array[:, <span class="hljs-number">1</span>], size, color, marker)
+    <span class="hljs-keyword">return</span>
+
+  shape = np.shape(titles)
+
+  <span class="hljs-keyword">if</span> len(shape)==<span class="hljs-number">1</span>:
+    fig, ax = plt.subplots(<span class="hljs-number">1</span>, shape[<span class="hljs-number">0</span>], figsize=(<span class="hljs-number">20</span>, <span class="hljs-number">10</span>))
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> range(shape[<span class="hljs-number">0</span>]):
+      ax[i].imshow(img[i], cmap=<span class="hljs-comment">'gray')</span>
+      ax[i].set_title(titles[i], size=<span class="hljs-number">20</span>)
+      ax[i].scatter(points_array[i][:, <span class="hljs-number">0</span>], points_array[i][:, <span class="hljs-number">1</span>], size, color, marker)
+
+  <span class="hljs-keyword">else</span>:
+    fig, ax = plt.subplots(shape[<span class="hljs-number">0</span>], shape[<span class="hljs-number">1</span>], figsize=(<span class="hljs-number">20</span>*shape[<span class="hljs-number">0</span>], <span class="hljs-number">10</span>*shape[<span class="hljs-number">1</span>]))
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> range(shape[<span class="hljs-number">0</span>]):
+      <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> range(shape[<span class="hljs-number">1</span>]):
+        ax[i, j].imshow(img[i, j], cmap=<span class="hljs-comment">'gray')</span>
+        ax[i, j].set_title(titles[i, j], size=<span class="hljs-number">20</span>)
+        ax[i, j].scatter(points_array[i, j][:, <span class="hljs-number">0</span>], points_array[i, j][:, <span class="hljs-number">1</span>], size, color, marker)</code></pre>
+<pre id="aa81"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">image_plot_assgn3</span>(<span class="hljs-params">img, title, size</span>):
+
+  <span class="hljs-string">"""
+  Function name: image_plot_assgn3
+  Function description: plots an image with pre-conditioned settings
+  Input:
+  1. img: image, type: numpy array
+  2. title: title of the image to be plotted, type: string
+  3. size: figure size of the plot
+  """</span>
+  plt.figure(figsize=size)
+  plt.imshow(img, cmap=<span class="hljs-string">'gray'</span>)
+  plt.title(title);</code></pre>
+<p id="ade1">While we work in the camera, world, and image frame, we constantly need to convert our coordinates from Euclidean to homogenous coordinates. Put, a point with Euclidean coordinates (x, y, z) has homogenous coordinates (x, y, z, 1). We will later demonstrate how and where homogenous coordinates are helpful.</p>
+<pre id="f190"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">homo2euclid</span>(<span class="hljs-params">homo_pts_array, single=<span class="hljs-number">0</span></span>):
+
+  <span class="hljs-string">'''
+  Function name: homo2euclid
+  Function description: Converts homogenous co-ordinates into euclidean co-ordinates
+  Input: array of homogenous points
+  Output: array of euclidean projections of the homogenous points
+  '''</span>
+
+  d = homo_pts_array[-<span class="hljs-number">1</span>]
+  result = np.array([i/d <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> homo_pts_array[:-<span class="hljs-number">1</span>]])
+  <span class="hljs-keyword">return</span> result</code></pre>
+<pre id="cc00"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">euclid2homo</span>(<span class="hljs-params">point</span>):
+
+  <span class="hljs-string">'''
+  Function name: euclid2homo
+  Function description: Converts euclidean co-ordinates to homogenous co-ordinates
+  Input:
+  1. point: euclidean co-ordinates of a single point, type: numpy array
+&#32;&#32;
+  Output:
+  1. homogenous co-ordinates of point
+  '''</span>
+
+  point = <span class="hljs-built_in">list</span>(point)
+  point.append(<span class="hljs-number">1</span>)
+
+  <span class="hljs-keyword">return</span> np.array(point)</code></pre>
+<h2 id="e718">Task 1: Draw Test points on the left image</h2>
+<p id="12ed">Before going ahead, we take our test images and draw test points on the left image. The points can be selected randomly, or can be handcrafted by selecting custom points with distinguishable points. First lets see the images we want to stitch together:</p>
+<figure id="9419"><img alt="" decoding="async" height="602" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*LdE0ZBxNYDHjrSbcrgyjPA.png" width="1606"/><figcaption>Test Images: Left and Right Parts</figcaption></figure>
+<pre id="18c0"><code class="language-sql"># Read <span class="hljs-keyword">both</span> <span class="hljs-keyword">left</span> <span class="hljs-keyword">and</span> <span class="hljs-keyword">right</span> images
+
+<span class="hljs-keyword">left</span>, <span class="hljs-keyword">right</span> <span class="hljs-operator">=</span> cv.cvtColor(cv.imread(<span class="hljs-string">'/content/left.jpg'</span>), cv.COLOR_BGR2GRAY), cv.cvtColor(cv.imread(<span class="hljs-string">'/content/right.jpg'</span>), cv.COLOR_BGR2GRAY)
+image_plot_assgn([<span class="hljs-keyword">left</span>, <span class="hljs-keyword">right</span>], [<span class="hljs-string">'Left'</span>, <span class="hljs-string">'Right'</span>])
+
+# <span class="hljs-keyword">array</span> <span class="hljs-keyword">of</span> points <span class="hljs-keyword">to</span> be displayed
+homo_points_left <span class="hljs-operator">=</span> np.array([[<span class="hljs-number">337</span>,<span class="hljs-number">196</span>,<span class="hljs-number">1</span>], [<span class="hljs-number">467</span>,<span class="hljs-number">289</span>,<span class="hljs-number">1</span>], [<span class="hljs-number">252</span>,<span class="hljs-number">169</span>,<span class="hljs-number">1</span>], [<span class="hljs-number">262</span>,<span class="hljs-number">255</span>,<span class="hljs-number">1</span>], [<span class="hljs-number">241</span>,<span class="hljs-number">135</span>,<span class="hljs-number">1</span>]])
+euclid_points_left <span class="hljs-operator">=</span> np.array([homo2euclid(<span class="hljs-keyword">each</span>) <span class="hljs-keyword">for</span> <span class="hljs-keyword">each</span> <span class="hljs-keyword">in</span> copy.deepcopy(homo_points_left)])
+
+# <span class="hljs-keyword">Show</span> results here
+image_plot_assgn_2(<span class="hljs-keyword">left</span>, euclid_points_left, <span class="hljs-string">'Left Image with Plotted Points'</span>, <span class="hljs-number">1</span>, <span class="hljs-number">50</span>, <span class="hljs-string">'b'</span>, <span class="hljs-string">'o'</span>)</code></pre>
+<figure id="5f9d"><img alt="Figure 3 from Computer Vision Explained in Python: Part 2: Image Stitching" decoding="async" height="655" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*c9njoTgNHO-zs9BD1DlsDw.png" width="831"/></figure>
+<h2 id="fbcf">Task 2: Use a Homography matrix to find corresponding right image points</h2>
+<pre id="6ff3"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">find_transf_cords</span>(<span class="hljs-params">homography, homo_point</span>):
+
+  <span class="hljs-string">"""
+  Function name: find_transf_cords
+  Function description: accepts homography matrix and point co-ordinates
+&#32;&#32;
+  Input:
+  1. homography: matrix relating two images, type: numpy array
+  2. homo_point: the point which is to be mapped
+
+  Output:
+  1. dot product of homography matrix and the point to be mapped, point co-ordinates in the transformed frame
+
+  """</span>
+
+  <span class="hljs-keyword">return</span> np.dot(homography, homo_point)</code></pre>
+<pre id="111e"><code class="language-python"><span class="hljs-comment"># define the given homography</span>
+homography = np.array([[<span class="hljs-number">1.6010</span>, -<span class="hljs-number">0.0300</span>, -<span class="hljs-number">317.9341</span>], [<span class="hljs-number">0.1279</span>, <span class="hljs-number">1.5325</span>, -<span class="hljs-number">22.5847</span>], [<span class="hljs-number">0.0007</span>, <span class="hljs-number">0</span>, <span class="hljs-number">1.2865</span>]])
+homo_points_right = np.array([np.matmul(homography, each) <span class="hljs-keyword">for</span> each <span class="hljs-keyword">in</span> homo_points_left])
+euclid_points_right = np.array([homo2euclid(copy.deepcopy(each)) <span class="hljs-keyword">for</span> each <span class="hljs-keyword">in</span> homo_points_right])
+
+<span class="hljs-comment"># Show results here</span>
+image_plot_assgn_2(right, euclid_points_right, <span class="hljs-string">'Right Image with Plotted Points'</span>, <span class="hljs-number">1</span>, <span class="hljs-number">50</span>, <span class="hljs-string">'r'</span>, <span class="hljs-string">'x'</span>)</code></pre>
+<figure id="e708"><img alt="" decoding="async" height="655" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*NY-iSl05tdK2FfzYMpLcbg.png" width="831"/><figcaption>Right Image with Test points: Mapped using Homography</figcaption></figure>
+<p id="3562">A homography matrix maps points in one plane to another plane. The homography matrix is calculated as follows:</p>
+<ul><li id="a6e7">Select critical points in both images for correspondence, they should represent same physical location</li><li id="cb5e">Convert the euclidean co-ordinates of the points to homogenous co-ordinates</li><li id="82d5">Formulate the symbolic homography matrix in the form of a 9 * 1 array, and use the homogenous co-ordinates of correspondence points. Form the linear equation CH = 0, C measures 2n * 9 where n is the number of correspondence points.</li><li id="13a5">Solve the linear equation with the SVD (Singular Value Decomposition) technique, select the eigenvector associated to the smallest eigenvalue as the solution to the 9 * 1 vector</li><li id="ab76">Convert the homogenous co-ordinates back to Euclidean co-ordinates to obtain the final homography matrix</li></ul>
+<p id="018b">Thus, the resultant matrix is used to map points from one plane to another, or from one image to another image. In some cases, it can happen that some pixels are invalid after applying the homography matrix. There are several reasons to it which are as follows:</p>
+<ul><li id="3b78">Blank regions: It can happen that the image is transformed in such a way by the homography matrix such that some regions are empty, thus automatically making them invalid regions.</li><li id="e29f">Pixel co-ordinates out of allowed bounds: There can be some pixels outside the image boundaries after transformation with the homography matrix, which will result into those pixels becoming invalid.</li><li id="984e">Multiple pixels overlapping onto each other: The homography matrix can’t ensure one-to-one mapping, and hence it might happen that multiple source pixels were transformed to the same destination pixel.</li></ul>
+<p id="e09b">In this case multiple pixels will overlap, which will result into invalid pixels.</p>
+<h2 id="64ab">Task 3: Bilinear Interpolation of the right image</h2>
+<p id="0d69">Bilinear interpolation estimates the value of a point within a rectangular grid where the function values are known. After we apply the homography matrix, the pixel co-ordinates are transformed to the destination image. However the pixel co-ordinates are inherently whole numbers, whereas transformations may provide floating point values. In this case, we can’t sample the image intensity from any pixel definitively. Hence bilinear interpolation offers an approximation technique to sample the image intensity. This method is generally used for resizing or rotating images and correcting distortions.</p>
+<pre id="7600"><code class="language-python"><span class="hljs-comment"># Write your code here</span>
+<span class="hljs-comment"># we first write a function to ensure we hvae a modular code</span>
+
+<span class="hljs-string">'''
+Function name: bilinear
+Function description: Take its co-ordinates of points and interpolates intensity from data taken from an image
+
+Input:&#32;
+1. img: image from which data for interpolation can be accessed
+2. point: the point for whom intensity has to be calculated wth bilinear inter-polation
+
+Output:
+1. interpolated value of intensity
+'''</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title">bilinear</span>(<span class="hljs-params">img, point</span>):
+
+    <span class="hljs-comment"># find image shape</span>
+    imshape = np.shape(img)
+
+    <span class="hljs-comment"># separate x and y co-ordinates</span>
+    y, x = point
+
+    <span class="hljs-comment"># find floor of x and y co-ordinates</span>
+    x1, y1 = <span class="hljs-built_in">int</span>(np.floor(x)), <span class="hljs-built_in">int</span>(np.floor(y))
+
+    <span class="hljs-comment"># find ceiling of x and y co-ordinates</span>
+    <span class="hljs-comment">## can also use np.ceil() function but the extra minimization step ensures the results are within limits even if the co-ordinates are near the image border</span>
+    x2, y2 = <span class="hljs-built_in">min</span>(<span class="hljs-built_in">int</span>(x) + <span class="hljs-number">1</span>, img.shape[<span class="hljs-number">0</span>] - <span class="hljs-number">1</span>), <span class="hljs-built_in">min</span>(<span class="hljs-built_in">int</span>(y) + <span class="hljs-number">1</span>, img.shape[<span class="hljs-number">1</span>] - <span class="hljs-number">1</span>)
+
+    <span class="hljs-comment"># find image intenstiy values at the floor and ceiling values</span>
+    f11, f12 = img[x1, y1], img[x1, y2]
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># find interpolated intensity with the formula on the Wikipaedia page</span>
+    part1 = ((<span class="hljs-number">1</span> - (x - x1)) * (<span class="hljs-number">1</span> - (y - y1)) * f11)
+    part2 = ((x - x1) * (<span class="hljs-number">1</span> - (y - y1)) * f12)
+    part3 = ((<span class="hljs-number">1</span> - (x - x1)) * (y - y1) * f11)
+    part4 = ((x - x1) * (y - y1) * f12)
+    interpolated_intensity = part1 + part2 + part3 + part4
+
+    <span class="hljs-keyword">return</span> interpolated_intensity
+
+interpolation_intensties = [bilinear(right, each) <span class="hljs-keyword">for</span> each <span class="hljs-keyword">in</span> euclid_points_right]</code></pre>
+<h2 id="b9a8">Task 4: Image Stitching</h2>
+<p id="5823">As we saw that some points after applying the homography matrix some points can be invalid, we implement a helper to check just that — to validate whether the points we have mapped are valid points on the right image.</p>
+<pre id="a134"><code class="language-python"><span class="hljs-comment"># write a function if the right image co-ordinates are valid</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title">cordvalidate</span>(<span class="hljs-params">img, arr</span>):
+
+  <span class="hljs-string">"""
+  Function name: cordvalidate
+  Function description: checks whether the pixel co-ordinates are within the limits of the image
+
+  Input
+  1. img: image which has to be checked in, type: numpy array
+  2. arr: x and y co-ordinates of a pixel, packaged in an array, type: numpy array
+
+  Output
+  1. boolean value, 0 if the co-ordinates are not within the limits and 1 if they are valid
+  """</span>
+
+  imsx, imsy = np.shape(img)
+  y, x = arr
+
+  <span class="hljs-comment"># validation checks</span>
+  <span class="hljs-keyword">if</span> x&lt;imsx-<span class="hljs-number">1</span> <span class="hljs-keyword">and</span> x&gt;=<span class="hljs-number">0</span> <span class="hljs-keyword">and</span> y&lt;imsy-<span class="hljs-number">1</span> <span class="hljs-keyword">and</span> y&gt;=<span class="hljs-number">0</span>:
+    <span class="hljs-keyword">return</span> <span class="hljs-number">1</span>
+
+  <span class="hljs-keyword">return</span> <span class="hljs-number">0</span></code></pre>
+<p id="8253">Finally, we write the ‘main’ character of our story, the stitching algorithm, which takes in 2 normalized images, the stitching axis and outputs a stitched image.</p>
+<pre id="107e"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">stitch</span>(<span class="hljs-params">left, right, axis, homography</span>):
+
+  <span class="hljs-string">'''
+  Function name: stitch
+  Input
+  1.1 img1: First Image to be stitched, should be normalized and grayscaled
+  1.2 img2: Second image to be stitched, should be normalized and grayscaled
+  1.3 axis: axis along which images are to bb stitched, axis=0, along x axis and axis=1 then along y axis
+
+  Output: stitched image
+  '''</span>
+
+  lrows, lcols = np.shape(left)
+  rrows, rcols = np.shape(right)
+
+  <span class="hljs-keyword">if</span> axis==<span class="hljs-number">0</span>:
+    cols = lcols + rcols
+    <span class="hljs-keyword">if</span> lrows!=rrows:
+      <span class="hljs-built_in">print</span>(<span class="hljs-string">"Check Number of rows, they aren't equal"</span>)
+      <span class="hljs-keyword">return</span>
+    stitch = np.zeros((lrows, cols), dtype=np.uint8)
+    stitch[:, :lcols] = left
+
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(lrows):
+      <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(lcols, cols):
+        <span class="hljs-comment"># transform co-ordinates from left image to right image</span>
+        transcordx, transcordy, transcordz = find_transf_cords(homography, [j, i, <span class="hljs-number">1</span>])
+
+        <span class="hljs-comment"># convert to euclidean coordinates</span>
+        <span class="hljs-comment">#transcord_euclid = homo2euclid(copy.deepcopy(transcord), single=1)</span>
+        transcord_euclid = [transcordx/transcordz, transcordy/transcordz]
+
+        <span class="hljs-comment"># validate</span>
+        val_flag = cordvalidate(right, transcord_euclid)
+
+        <span class="hljs-comment"># find intensity values</span>
+        <span class="hljs-keyword">if</span> val_flag:
+          stitch[i, j] = bilinear(right, transcord_euclid)
+        <span class="hljs-keyword">else</span>:
+          stitch[i, j] = <span class="hljs-number">0</span>
+
+  <span class="hljs-keyword">else</span>:
+    rows = lrows + rrows
+    <span class="hljs-keyword">if</span> lcols!=rcols:
+      <span class="hljs-built_in">print</span>(<span class="hljs-string">"Check number of columns, they aren't equal"</span>)
+    stitch = np.zeros((rows, lcols), dtype=np.uint8)
+    stitch[:lrows, :] = left
+
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(lcols):
+      <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(lrows, rows):
+        <span class="hljs-comment"># transform co-ordinates from left image to right image</span>
+        transcordx, transcordy, transcordz = find_transf_cords(homography, [j, i, <span class="hljs-number">1</span>])
+
+        <span class="hljs-comment"># convert to euclidean coordinates</span>
+        <span class="hljs-comment">#transcord_euclid = homo2euclid(copy.deepcopy(transcord), single=1)</span>
+        transcord_euclid = [transcordx/transcordz, transcordy/transcordz]
+
+        <span class="hljs-comment"># validate</span>
+        val_flag = cordvalidate(right, transcord_euclid)
+
+        <span class="hljs-comment"># find intensity values</span>
+        <span class="hljs-keyword">if</span> val_flag:
+          stitch[j, i] = bilinear(right, transcord_euclid)
+        <span class="hljs-keyword">else</span>:
+          stitch[j, i] = <span class="hljs-number">0</span>
+
+  <span class="hljs-keyword">return</span> stitch</code></pre>
+<pre id="0b3e"><code class="language-sql">stitched_image <span class="hljs-operator">=</span> stitch(<span class="hljs-keyword">left</span>, <span class="hljs-keyword">right</span>, <span class="hljs-number">0</span>, homography)
+image_plot_assgn3(stitched_image, <span class="hljs-string">'Stitched Image'</span>, (<span class="hljs-number">15</span>, <span class="hljs-number">15</span>))</code></pre>
+<figure id="e8d2"><img alt="" decoding="async" height="501" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*aM9IGS44puv0eHIYqYq5Iw.png" width="1218"/><figcaption>Final Stitched Image</figcaption></figure>
+<p id="849a">Now, you might be wondering, why are some pixels invalid after we apply the homography matrix. Since homography is a map between 2 images, shouldn’t every pixel on the left should have a corresponding pixel on the right. Well you are right, but there are some caveats to this:</p>
+<p id="9f35">1. <em>Blank regions</em>: It can happen that the image is transformed in such a way by the homography matrix such that some regions are empty, thus automatically making them invalid regions.</p>
+<p id="d5ec">2. <em>Pixel co-ordinates out of allowed bounds</em>: There can be some pixels outside the image boundaries after transformation with the homography matrix, which will result into those pixels becoming invalid.</p>
+<p id="56d3">3. <em>Multiple pixels overlapping onto each other</em>: The homography matrix can’t ensure one-to-one mapping, and hence it might happened that multiple source pixels were transformed to the same destination pixel. In this case multiple pixels will overlap, which will result into invalid pixels.</p>
+<p id="b48e">Okay, now that we have stitched our image, we should be done, isn’t it? Well, take another look at the image, doesn’t it look stitched? Well yes, one can easily make that out, the image has a patch of black pixels on the right, as well as the seam is clearly visible. Lets do some post-processing to make our work look neat and clean!</p>
+<h2 id="ab27">Task 5: Post Processing</h2>
+<p id="503e">Lets write a function to eliminate maximum number of blank pixels</p>
+<pre id="c65c"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">optimize1</span>(<span class="hljs-params">img, priority=<span class="hljs-number">1</span></span>):
+
+  <span class="hljs-string">"""
+  Function name: optimize1
+  Function description: Find the borders of the image where it can be cropped based on the average values of a band of pixels in that region.
+  Input:
+  1. img: the image whose borders have to be calculated
+  2. priority: fetches some information from the user based on user awareness whether to row-wise or column-wise borders have to be found.
+               default value = 1, prioritizes both rows and columns and checks borders for both
+
+  Output:
+  1. img: image post processing, devoid of areas with significant blank pixels
+  2. rows: row indices where the image incision was performed
+  3. cols: column indices where the image incision was performed
+  """</span>
+
+  imgmean = np.mean(img)
+  imgshape = np.shape(img)
+  colmean, rowmean = [], []
+
+  <span class="hljs-comment"># first, we search for column level bands</span>
+  <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(imgshape[<span class="hljs-number">1</span>]-<span class="hljs-number">2</span>):
+    colmean.append(np.mean(np.add(np.add(img[:, i], img[:, i+<span class="hljs-number">1</span>]), img[:, i+<span class="hljs-number">2</span>])))
+  <span class="hljs-comment"># then, we take averages of column level bands</span>
+  <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(imgshape[<span class="hljs-number">0</span>]-<span class="hljs-number">2</span>):
+    rowmean.append(np.mean(np.add(np.add(img[j, :], img[j+<span class="hljs-number">1</span>, :]), img[j+<span class="hljs-number">2</span>, :])))
+
+  <span class="hljs-comment"># now find the index where the decline in average starts and the index where it falls to a minimum</span>
+  colindex1, rowindex1 = [], []
+  cold, rold = [], []
+  <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-built_in">len</span>(colmean)-<span class="hljs-number">1</span>):
+    diff = <span class="hljs-built_in">abs</span>(colmean[i+<span class="hljs-number">1</span>] - colmean[i])
+    cold.append(diff)
+
+  <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-built_in">len</span>(rowmean)-<span class="hljs-number">1</span>):
+    diff = <span class="hljs-built_in">abs</span>(rowmean[j+<span class="hljs-number">1</span>]-rowmean[j])
+    rold.append(diff)
+
+  <span class="hljs-comment"># zip the indices and difference values</span>
+  rowindex, colindex = np.arange(<span class="hljs-number">0</span>, imgshape[<span class="hljs-number">0</span>]-<span class="hljs-number">2</span>), np.arange(<span class="hljs-number">0</span>, imgshape[<span class="hljs-number">1</span>]-<span class="hljs-number">2</span>)
+  rowdict, coldict = <span class="hljs-built_in">dict</span>(<span class="hljs-built_in">zip</span>(rowindex, rold)), <span class="hljs-built_in">dict</span>(<span class="hljs-built_in">zip</span>(colindex, cold))
+  rowdictsort = <span class="hljs-built_in">sorted</span>(rowdict.items(), key=<span class="hljs-keyword">lambda</span> x:x[<span class="hljs-number">1</span>])
+  coldictsort = <span class="hljs-built_in">sorted</span>(coldict.items(), key=<span class="hljs-keyword">lambda</span> x:x[<span class="hljs-number">1</span>])
+  rows, cols = rowdictsort[-<span class="hljs-number">3</span>:-<span class="hljs-number">1</span>], coldictsort[-<span class="hljs-number">3</span>:-<span class="hljs-number">1</span>]
+
+  <span class="hljs-keyword">if</span> priority==<span class="hljs-string">'cols'</span> <span class="hljs-keyword">or</span> priority==<span class="hljs-number">1</span>:
+    <span class="hljs-keyword">if</span> <span class="hljs-built_in">abs</span>(cols[<span class="hljs-number">0</span>][<span class="hljs-number">0</span>]-cols[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>])&gt;<span class="hljs-number">0.5</span>*imgshape[<span class="hljs-number">1</span>]:
+      img = img[:, cols[<span class="hljs-number">0</span>][<span class="hljs-number">0</span>]:cols[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>]]
+    <span class="hljs-keyword">elif</span> cols[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>]&lt;<span class="hljs-number">0.5</span>*imgshape[<span class="hljs-number">1</span>]:
+      img = img[:, cols[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>]:]
+    <span class="hljs-keyword">else</span>:
+      img = img[:, :cols[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>]]
+
+  <span class="hljs-keyword">if</span> priority==<span class="hljs-string">'rows'</span> <span class="hljs-keyword">or</span> priority==<span class="hljs-number">1</span>:
+    <span class="hljs-keyword">if</span> <span class="hljs-built_in">abs</span>(rows[<span class="hljs-number">0</span>][<span class="hljs-number">0</span>]-rows[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>])&gt;<span class="hljs-number">0.5</span>*imgshape[<span class="hljs-number">0</span>]:
+      img = img[rows[<span class="hljs-number">0</span>][<span class="hljs-number">0</span>]:rows[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>], :]
+    <span class="hljs-keyword">elif</span> rows[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>]&lt;<span class="hljs-number">0.5</span>*imgshape[<span class="hljs-number">0</span>]:
+      img = img[rows[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>]:, :]
+    <span class="hljs-keyword">else</span>:
+      img = img[:rows[<span class="hljs-number">1</span>][<span class="hljs-number">0</span>], :]
+
+  <span class="hljs-keyword">return</span> img, rows, cols</code></pre>
+<pre id="7d28"><code class="language-go">optimized_stitch, rows, cols = optimize1(<span class="hljs-built_in">copy</span>.deepcopy(stitched_image), priority=<span class="hljs-string">'cols'</span>)
+image_plot_assgn3(optimized_stitch, <span class="hljs-string">'Cropped Image for Minimum Black Pixels'</span>, (<span class="hljs-number">10</span>, <span class="hljs-number">10</span>))</code></pre>
+<figure id="979a"><img alt="" decoding="async" height="441" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*rFw12auhBUJkKtJe4kUa7A.png" width="831"/><figcaption>Minimum Blank Pixels</figcaption></figure>
+<p id="8a95">Now, how about adjusting the brightness, clarity, sharpness? It can happen that the images were taken at different times of the day, one image might be on a sunny day, another might be on a cold, rainy day — the background lighting makes a lot of difference in an image. Lets do something about it!</p>
+<p id="5ab3">Here’s a scheme we have thought about:<br/> In a stitched image we have 2 parts, without loss of generality, let’s call them left and right. We calculate mean intensities of both the left and right parts and take the difference. Where the mean is lesser, we add this difference, and where the mean is greater, we subtract. This scheme adjusts the lighting across images at an aggregate level and not at a pixel level.</p>
+<p id="a562">Example:</p>
+<pre id="5ae6"><code class="language-makefile">left_mean = 5, right_mean = 2, difference = 5–2 = 3, difference/2 = 1.5
+Since left_mean &gt; right_mean,&#32;
+new_left = 5–1.5 = 3.5 and new_right = 2+1.5 = 3.5</code></pre>
+<pre id="db61"><code class="language-sql"># <span class="hljs-keyword">Show</span> results here
+def optimize2(img, loc, stitch_type):
+
+  """
+  Function name: optimize2
+  Function description: adjusts the brightness across a stitched image
+
+  Input:
+  1. img: image which is to be processed, type: numpy array
+  2. loc: location of the stitch
+  3. stitch_type: type of the image stitch, default value='h', which indicates horizontal stitch, 'v' indicates vertical stitch
+
+  Output:
+  1. brightness adjusted image, type: numpy array
+
+  """
+
+  if stitch_type<span class="hljs-operator">=</span><span class="hljs-operator">=</span><span class="hljs-string">'h'</span>:
+    <span class="hljs-keyword">left</span> <span class="hljs-operator">=</span> img[:, :loc]
+    <span class="hljs-keyword">right</span> <span class="hljs-operator">=</span> img[:, loc:]
+    lsh, rsh <span class="hljs-operator">=</span> np.shape(<span class="hljs-keyword">left</span>), np.shape(<span class="hljs-keyword">right</span>)
+    mean <span class="hljs-operator">=</span> <span class="hljs-built_in">abs</span>(np.mean(<span class="hljs-keyword">left</span>)<span class="hljs-operator">-</span>np.mean(<span class="hljs-keyword">right</span>))
+
+    if np.mean(<span class="hljs-keyword">left</span>)<span class="hljs-operator">&lt;</span>np.mean(<span class="hljs-keyword">right</span>):
+      <span class="hljs-keyword">left</span> <span class="hljs-operator">=</span> cv.add(<span class="hljs-keyword">left</span>, mean<span class="hljs-operator">/</span><span class="hljs-number">2</span>)
+      <span class="hljs-keyword">right</span> <span class="hljs-operator">=</span> cv.add(<span class="hljs-keyword">left</span>, <span class="hljs-operator">-</span>mean<span class="hljs-operator">/</span><span class="hljs-number">2</span>)
+
+    <span class="hljs-keyword">else</span>:
+      <span class="hljs-keyword">left</span> <span class="hljs-operator">=</span> cv.add(<span class="hljs-keyword">left</span>, <span class="hljs-operator">-</span>mean<span class="hljs-operator">/</span><span class="hljs-number">2</span>)
+      <span class="hljs-keyword">right</span> <span class="hljs-operator">=</span> cv.add(<span class="hljs-keyword">right</span>, mean<span class="hljs-operator">/</span><span class="hljs-number">2</span>)
+
+    <span class="hljs-keyword">return</span> np.transpose(cv.hconcat(<span class="hljs-keyword">left</span>, <span class="hljs-keyword">right</span>))
+
+  elif stitch_type<span class="hljs-operator">=</span><span class="hljs-operator">=</span><span class="hljs-string">'v'</span>:
+    <span class="hljs-keyword">left</span> <span class="hljs-operator">=</span> img[:loc, :]
+    <span class="hljs-keyword">right</span> <span class="hljs-operator">=</span> img[loc:, :]
+    mean <span class="hljs-operator">=</span> <span class="hljs-built_in">abs</span>(np.mean(<span class="hljs-keyword">left</span>)<span class="hljs-operator">-</span>np.mean(<span class="hljs-keyword">right</span>))
+    if np.mean(<span class="hljs-keyword">left</span>)<span class="hljs-operator">&lt;</span>np.mean(<span class="hljs-keyword">right</span>):
+      <span class="hljs-keyword">left</span> <span class="hljs-operator">+</span><span class="hljs-operator">=</span> np.ones_like(<span class="hljs-keyword">left</span>)<span class="hljs-operator">*</span>mean<span class="hljs-operator">*</span><span class="hljs-number">0.5</span>
+      <span class="hljs-keyword">right</span> <span class="hljs-operator">-</span><span class="hljs-operator">=</span> np.ones_like(<span class="hljs-keyword">right</span>)<span class="hljs-operator">*</span>mean<span class="hljs-operator">*</span><span class="hljs-number">0.5</span>
+    <span class="hljs-keyword">else</span>:
+      <span class="hljs-keyword">left</span> <span class="hljs-operator">-</span><span class="hljs-operator">=</span> mean<span class="hljs-operator">*</span><span class="hljs-number">0.5</span>
+      <span class="hljs-keyword">right</span> <span class="hljs-operator">+</span><span class="hljs-operator">=</span> mean<span class="hljs-operator">*</span><span class="hljs-number">0.5</span>
+    <span class="hljs-keyword">return</span> np.array([[<span class="hljs-keyword">left</span>], [<span class="hljs-keyword">right</span>]])</code></pre>
+<pre id="8907"><code class="language-go">optimized_stitch2 = optimize2(<span class="hljs-built_in">copy</span>.deepcopy(optimized_stitch), loc=<span class="hljs-number">512</span>, stitch_type=<span class="hljs-string">'h'</span>)
+image_plot_assgn3(optimized_stitch2, <span class="hljs-string">'Brightness Adjusted for Better Blending'</span>, (<span class="hljs-number">10</span>, <span class="hljs-number">10</span>))</code></pre>
+<figure id="adc5"><img alt="Figure 7 from Computer Vision Explained in Python: Part 2: Image Stitching" decoding="async" height="623" loading="lazy" src="/assets/posts/651872be63b0ab90.png" width="800"/></figure>
+<p id="602f">Another trick which you can implement, is using Gaussian blurring to blur away the seam where we have stitched the images. Its the same Gaussian blurring technique we have used in Canny Edge Detection in our last article! [Don’t remember? Head here: <a href="/posts/canny-edge-detection-in-python/">https://medium.com/@soham.phanse/canny-edge-detection-in-python-4cbc1209adbc</a>]</p>
+<pre id="15c0"><code class="language-php"><span class="hljs-comment"># construct the kernel for gaussian blurring</span>
+r1, r2, r3 = np.<span class="hljs-keyword">array</span>([<span class="hljs-number">2</span>, <span class="hljs-number">4</span>, <span class="hljs-number">5</span>, <span class="hljs-number">4</span>, <span class="hljs-number">2</span>]), np.<span class="hljs-keyword">array</span>([<span class="hljs-number">4</span>, <span class="hljs-number">9</span>, <span class="hljs-number">12</span>, <span class="hljs-number">9</span>, <span class="hljs-number">4</span>]), np.<span class="hljs-keyword">array</span>([<span class="hljs-number">5</span>, <span class="hljs-number">12</span>, <span class="hljs-number">15</span>, <span class="hljs-number">12</span>, <span class="hljs-number">5</span>])
+kernel = np.<span class="hljs-title">matrix</span>([r1, r2, r3, r2, r1])/<span class="hljs-number">159</span>
+
+r, c = np.<span class="hljs-title">shape</span>(optimized_stitch)
+seam_loc = <span class="hljs-number">512</span>
+
+gaussblur_img = <span class="hljs-title">conv</span>(optimized_stitch, kernel, [<span class="hljs-number">0</span>, r-<span class="hljs-number">1</span>], [seam_loc-<span class="hljs-number">150</span>, c], <span class="hljs-number">1</span>)
+<span class="hljs-title">image_plot_assgn</span>([optimized_stitch, gaussblur_img], [<span class="hljs-string">'Original Image'</span>, <span class="hljs-string">'Gaussian Blurred Image'</span>])</code></pre>
+<figure id="899c"><img alt="" decoding="async" height="415" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*uGVWikvYcr-ObvLaF6cPaQ.png" width="1606"/><figcaption>Gaussian Blurring at the Seam</figcaption></figure>
+<p id="8ec7">Well, well you have completed the image stitching process, and look at the fabulous job you have done! Give yourself a clap that you have come till here — now its time to try out the process with an image of your own. Take an image, your cat, your favorite mug, or why, take a selfie of yours! Comment below what outputs you got!</p>
+<p id="64c1">That’s all folks! Next time, we will explore another concept in geometric computer vision, with code and a hands on example! Till then, keep coding, keep stitching! Drop a clap and subscribe if you like my content! Till next time, lads!</p>
+<p id="94f7"><em>Acknowledgements</em>: This work is based on the material provided by Prof. Dr. Michael Bourke at the Monash University. My special thanks to him, for teaching me the basics of Computer Vision when I took his course back in 2023.</p>

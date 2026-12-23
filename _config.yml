@@ -4,7 +4,7 @@ title: "Soham Phanse"
 title_separator: "-"
 subtitle: "Controls, Robotics & Autonomy"
 name: "Soham Phanse"
-description: "Soham Phanse builds control and autonomy software. Explore projects in state estimation, autonomous systems, and robotics, plus technical writing."
+description: "Soham Phanse's technical notes on control theory, state estimation, reinforcement learning, Bayesian inference and robotics."
 url: "https://sohamphanseiitb.github.io"
 baseurl: ""
 repository: "sohamphanseiitb/sohamphanseiitb.github.io"
@@ -34,9 +34,17 @@ plugins:
 defaults:
   - scope:
       path: ""
+      type: posts
+    values:
+      layout: post
+      section: posts
+  - scope:
+      path: ""
       type: pages
     values:
       layout: single
+
+permalink: /posts/:title/
 
 markdown: kramdown
 highlighter: rouge

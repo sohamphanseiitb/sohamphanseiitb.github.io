@@ -1,0 +1,126 @@
+---
+title: A Simple PID Controller in C!
+topic: Control Systems
+summary: Implementing a proportional–integral–derivative controller in C, with the terms of the control law and
+  practical considerations for computing the controller output.
+excerpt: Implementing a proportional–integral–derivative controller in C, with the terms of the control law and
+  practical considerations for computing the controller output.
+reading_time: 5
+medium_url: https://medium.com/@soham.phanse/a-simple-pid-controller-in-c-0570277a989a
+medium_id: 0570277a989a
+render_with_liquid: false
+permalink: /posts/a-simple-pid-controller-in-c/
+---
+
+<p id="21b9">In control systems, the PID controller is one of the simplest control algorithms which is versatile, robust, modular and widely used in legacy engineering systems like cars, ships and airplanes for motion control, powertrain control, and other complex systems. PID controller, despite being deceptively simple, offers a powerful method for reference tracking and error minimization. In this story, we look at how can we code up a simple PID controller for a simple system in the C programming language.</p>
+<figure id="1d53"><img alt="" decoding="async" height="363" loading="lazy" src="/assets/posts/c4af571198566c87.jpg" width="800"/><figcaption>Image Courtesy: <a href="https://www.integrasources.com/blog/pid-controller-gains-mathematical-representations/">https://www.integrasources.com/blog/pid-controller-gains-mathematical-representations/</a></figcaption></figure>
+<hr/>
+<p id="1db1">First, lets import some libraries.</p>
+<pre id="02ef"><code class="language-cpp"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;stdio.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;stdlib.h&gt;</span></span>
+<span class="hljs-meta">#<span class="hljs-keyword">define</span> TIME_STEP 0.01 <span class="hljs-comment">// 10 ms</span></span></code></pre>
+<p id="0ef6">We have included the standard input-output library, and the standard library which provides many standard mathematical operations. On the third line, we define a macro, TIME_STEP which we have set to 0.01 seconds. the ‘#define’ keyword which is called the pre-processor directive is used here to custom define a macro. Lets look at some more supporting structures as follows:</p>
+<pre id="5df1"><code class="language-cpp"><span class="hljs-comment">// system struct for storing system parameters</span>
+<span class="hljs-keyword">typedef</span> <span class="hljs-keyword">struct</span> {
+
+    <span class="hljs-type">float</span> m; <span class="hljs-comment">// mass of the car</span>
+    <span class="hljs-type">float</span> v; <span class="hljs-comment">// current velocity of the car</span>
+
+} <span class="hljs-type">car_t</span>;
+
+<span class="hljs-comment">// PID struct for storing gains, integrals, and previous error</span>
+<span class="hljs-keyword">typedef</span> <span class="hljs-keyword">struct</span> {
+
+    <span class="hljs-comment">// add more members if needed</span>
+    <span class="hljs-type">float</span> Kp;     <span class="hljs-comment">// proportional gain</span>
+    <span class="hljs-type">float</span> Ki;     <span class="hljs-comment">// integral gain</span>
+    <span class="hljs-type">float</span> Kd;     <span class="hljs-comment">// derivative gain</span>
+    <span class="hljs-type">float</span> output;    <span class="hljs-comment">// controller output</span>
+} <span class="hljs-type">pid_t</span>;</code></pre>
+<p id="314e">We have defined 2 structures or ‘structs’ for characterizing the controlled system (plant) parameters, and the other for the PID Controller’s parameters. We consider a simple point mass model for a car, and take its mass and its velocity as the state variables. The PID controller on the other hand, has the constants, Kp, Ki, and Kd each denoting the contributions of the proportional, integral and the derivative part of the control. Let’s now implement the controller algorithm:</p>
+<pre id="cb31"><code class="language-java"><span class="hljs-type">float</span> <span class="hljs-title">pid_controller</span><span class="hljs-params">(<span class="hljs-type">float</span> setpoint, <span class="hljs-type">float</span> measured, <span class="hljs-type">float</span> preverror, pid_t *pid)</span>{
+
+<span class="hljs-comment">// compute error</span>
+    <span class="hljs-type">float</span> <span class="hljs-variable">error</span> <span class="hljs-operator">=</span> setpoint - measured;
+
+<span class="hljs-comment">// compute proportional term</span>
+    <span class="hljs-type">float</span> <span class="hljs-variable">proportional</span> <span class="hljs-operator">=</span> pid-&gt;Kp*error;
+
+<span class="hljs-comment">// compute integral term</span>
+    <span class="hljs-type">float</span> <span class="hljs-variable">integra</span> <span class="hljs-operator">=</span> ((preverror+error)/<span class="hljs-number">2</span>)*TIME_STEP;
+    <span class="hljs-type">float</span> <span class="hljs-variable">integral</span> <span class="hljs-operator">=</span> (pid-&gt;Ki)*integra;
+
+<span class="hljs-comment">// compute derivative term</span>
+    <span class="hljs-type">float</span> <span class="hljs-variable">deriterm</span> <span class="hljs-operator">=</span> (error - preverror)/TIME_STEP;
+    <span class="hljs-type">float</span> <span class="hljs-variable">derivative</span> <span class="hljs-operator">=</span> pid-&gt;Kd*deriterm;
+
+<span class="hljs-comment">// compute total output</span>
+    <span class="hljs-type">float</span> <span class="hljs-variable">total_output</span> <span class="hljs-operator">=</span> proportional +  integral + derivative;
+
+<span class="hljs-comment">//return</span>
+    <span class="hljs-keyword">return</span> total_output;
+
+}</code></pre>
+<p id="21d2">We compute each of the P, I, D control inputs, and add them together to produce the final output. The inputs given to the controller are the setpoint, or the reference state: the state we want our system to be in; ‘measured’ or the current state of the system as obtained from the sensors, the error: difference in the measured and the setpoint, and the PID controller parameters.</p>
+<p id="b3ec">Next we implement an observer which observes the system state and provides feedback to the controller: Usually in real-world scenarios, sensor data has a lot of noise, however for ease of implementation and simplicity, we keep it simple. The observer in our system, returns the velocity of the car as an input to the controller.</p>
+<pre id="df3a"><code class="language-cpp"><span class="hljs-function"><span class="hljs-type">float</span> <span class="hljs-title">getSensorOutput</span><span class="hljs-params">(<span class="hljs-type">car_t</span> * car)</span></span>{
+
+    <span class="hljs-comment">// extract the mass and velocity parameters</span>
+    <span class="hljs-type">float</span> velocity = car-&gt;v;
+
+<span class="hljs-keyword">return</span> velocity;
+}</code></pre>
+<hr/>
+<p id="6f5d">Now comes the <em>main </em>function, which contains the core logic of the control implementation.</p>
+<pre id="8a5b"><code class="language-cpp"><span class="hljs-function"><span class="hljs-type">int</span> <span class="hljs-title">main</span><span class="hljs-params">()</span></span>{
+
+<span class="hljs-comment">// declare and initialize the PID struct</span>
+    <span class="hljs-type">pid_t</span>* pid = (<span class="hljs-type">pid_t</span>*)<span class="hljs-built_in">malloc</span>(<span class="hljs-built_in">sizeof</span>(<span class="hljs-type">pid_t</span>));
+    pid-&gt;Kp = <span class="hljs-number">5.0</span>;
+    pid-&gt;Kd = <span class="hljs-number">0.0</span>;
+    pid-&gt;Ki = <span class="hljs-number">0.0</span>;
+    pid-&gt;output = <span class="hljs-number">0</span>;
+
+<span class="hljs-comment">// declare and initialize the car struct</span>
+    <span class="hljs-type">car_t</span>* car = (<span class="hljs-type">car_t</span>*)<span class="hljs-built_in">malloc</span>(<span class="hljs-built_in">sizeof</span>(<span class="hljs-type">car_t</span>));
+    car-&gt;m = <span class="hljs-number">1000</span>; <span class="hljs-comment">// car mass around 1000kg</span>
+    car-&gt;v = <span class="hljs-number">2</span>;    <span class="hljs-comment">// car initial velocity 2 m/s</span>
+
+
+<span class="hljs-comment">// set PID inputs</span>
+<span class="hljs-type">float</span> setpoint = <span class="hljs-number">10.0</span>; <span class="hljs-comment">// set desired value for car velocity in m/s</span>
+<span class="hljs-type">float</span> preverror = <span class="hljs-number">0.0</span>; <span class="hljs-comment">// initialize previous error to 0</span>
+
+<span class="hljs-comment">// set how many time-steps you want to run this loop for?</span>
+<span class="hljs-type">int</span> totaltime = <span class="hljs-number">200</span>;
+<span class="hljs-type">int</span> count = <span class="hljs-number">0</span>;
+
+<span class="hljs-comment">// for output printing</span>
+<span class="hljs-built_in">printf</span>(<span class="hljs-string">"\n Time step \t Acc \t Vel\n"</span>);
+
+<span class="hljs-comment">// main control loop running at 100 Hz</span>
+<span class="hljs-keyword">while</span> (count&lt;totaltime){
+
+    <span class="hljs-type">float</span> measured = <span class="hljs-built_in">getSensorOutput</span>(car); <span class="hljs-comment">// get sensor measurement</span>
+
+    <span class="hljs-type">float</span> output = <span class="hljs-built_in">pid_controller</span>(setpoint, measured, preverror, pid); <span class="hljs-comment">// Call PID controller</span>
+
+    <span class="hljs-comment">// output is acceleration, apply it to the car velocity for one TIME_STEP</span>
+    car-&gt;v = car-&gt;v + output*TIME_STEP;
+
+    <span class="hljs-comment">// compute new error and put that in previous error</span>
+    preverror = setpoint - measured;
+
+    <span class="hljs-comment">// print the outputs and velocity at each time step</span>
+    <span class="hljs-built_in">printf</span>(<span class="hljs-string">"%d \t %f \t %f\n"</span>, count, output, car-&gt;v);
+
+    count++;
+
+}
+<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;
+}</code></pre>
+<p id="9d12">First of all, initialize all the variables: PID controller parameters, controlled system (plant) parameters, time steps, and total time. We have implemented a simple cruise control algorithm — we provide it with a setpoint speed, or the reference speed, and the controller tries to bring the car velocity to the reference value.</p>
+<p id="0dfc">At each time step, obtain the sensor input, and provide it to the controller. The output obtained from the controller is in terms of acceleration, hence we update the car velocity with a simple first order update equation.</p>
+<p id="fe48">Even with this very simplistic algorithm, we can see that the controller performs very well, and is successful in stabilising the car velocity at the reference value. The results are as follows: (we did some tuning for K parameters of the controller, and also tweaked the setpoint and initial velocity for results easy to visualize)</p>
+<figure id="0a14"><img alt="" decoding="async" height="516" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*ysVCq6e05TN9QpYVomLpJg.png" width="672"/><figcaption>Velocity Profile vs Acceleration</figcaption></figure>
+<p id="3cc1">That’s all for this time folks! See y’all next time for more exciting robotics, dynamics and controls content! Stay tuned!</p>

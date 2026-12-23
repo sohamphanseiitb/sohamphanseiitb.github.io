@@ -1,0 +1,147 @@
+---
+title: 'The Algorithms That Unlock Bayesian Inference: Part 1: Metropolis Hastings'
+topic: Bayesian Inference
+summary: An introduction to Markov chain Monte Carlo and the Metropolis–Hastings algorithm for sampling distributions
+  that are difficult to evaluate directly, with a practical implementation in Python.
+excerpt: An introduction to Markov chain Monte Carlo and the Metropolis–Hastings algorithm for sampling distributions
+  that are difficult to evaluate directly, with a practical implementation in Python.
+reading_time: 11
+medium_url: https://medium.com/@soham.phanse/the-algorithms-that-unlock-bayesian-inference-part-1-metropolis-hastings-cc3c9e4b5574
+medium_id: cc3c9e4b5574
+render_with_liquid: false
+permalink: /posts/metropolis-hastings/
+---
+
+<figure id="7b64"><img alt="" decoding="async" height="533" loading="lazy" src="/assets/posts/9489c2c8f27c2b28.png" width="800"/><figcaption>Bayesian Inference: Prior uncertainty resolved using data into Posterior Knowledge; Created by Gemini 3</figcaption></figure>
+<p id="7246"><strong>Think your LLMs are smart? They’re just the tip of the iceberg.</strong></p>
+<p id="2031">After mastering <strong>Kalman Filters</strong>, it’s time to level up. If you want to move beyond simple estimation and into the realm of true probabilistic mastery, you need to understand <strong>MCMC (Markov Chain Monte Carlo)</strong>.</p>
+<p id="b6ab">The <strong>Metropolis-Hastings algorithm</strong> isn’t just another math concept; it’s the skeleton key that unlocks <strong>Bayesian Inference</strong> in spaces where traditional calculus dies. While everyone is talking about <strong>LLMs</strong>, the real pros know that Bayesian methods and Metropolis-Hastings are the hidden forces driving the next frontier: making LLMs more reliable, quantifying their uncertainty, and perfecting RLHF (Reinforcement Learning from Human Feedback).</p>
+<p id="d989">Before we dive into the code that powers these complex systems, I have to credit my primary inspirations: the incredible resources of <strong>Prof. Alex Gorodetsky (University of Michigan)</strong>, and this fantastic <a href="https://blog.djnavarro.net/posts/2023-04-12_metropolis-hastings/">blog page</a> I found. The case study we’ll implement today is adapted and influenced from both these resources.</p>
+<p id="944e">Let’s stop sampling the surface and dive into the deep end.</p>
+<hr/>
+<h2 id="c2e4">The Sampling Problem</h2>
+<p id="bf0f">Consider this: you have been given a probability distribution <em>p(x), </em>how do you generate a random sample from this? Let’s make it simpler, consider p(x) is a standard normal distribution. Now? Is it doable?</p>
+<pre id="a65b"><code class="language-python"><span class="hljs-comment"># let's get some help from Python</span>
+
+<span class="hljs-keyword">import</span> numpy <span class="hljs-keyword">as</span> np
+<span class="hljs-keyword">import</span> matplotlib.pyplot <span class="hljs-keyword">as</span> plt
+
+<span class="hljs-comment"># generate 1000 samples from the normal distribution</span>
+samples = np.random.normal(<span class="hljs-number">0</span>, <span class="hljs-number">1</span>, <span class="hljs-number">1000</span>)
+
+<span class="hljs-comment"># plot histogram of samples</span>
+plt.hist(a, bins=<span class="hljs-number">20</span>, density=<span class="hljs-literal">True</span>, alpha=<span class="hljs-number">0.6</span>, color=<span class="hljs-string">'g'</span>, label=<span class="hljs-string">'Sampled Data'</span>)
+plt.xlabel(<span class="hljs-string">'Value'</span>)
+plt.ylabel(<span class="hljs-string">'Density'</span>)
+plt.title(<span class="hljs-string">'Histogram of Samples'</span>)
+
+<span class="hljs-comment"># overlay with PDF of normal distribution with mean 0 and std 1</span>
+xmin, xmax = plt.xlim()
+x = np.linspace(xmin, xmax, <span class="hljs-number">100</span>)
+p = stats.norm.pdf(x, <span class="hljs-number">0</span>, <span class="hljs-number">1</span>)
+plt.plot(x, p, <span class="hljs-string">'k'</span>, linewidth=<span class="hljs-number">2</span>, label=<span class="hljs-string">r'Normal PDF ($\mu=0, \sigma=1$)'</span>)
+plt.legend()
+plt.show()</code></pre>
+<figure id="0825"><img alt="Figure 2 from The Algorithms That Unlock Bayesian Inference: Part 1: Metropolis Hastings" decoding="async" height="455" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*ezb27sV-FeqgTvmYAjkKmg.png" width="576"/></figure>
+<p id="ab8f">Seems easy. But did you question how did the following code work behind the scenes?</p>
+<pre id="5b5d"><code class="language-python">samples = np.random.normal(<span class="hljs-number">0</span>, <span class="hljs-number">1</span>, <span class="hljs-number">1000</span>)</code></pre>
+<p id="ea8d">Well, that’s exactly what the MCMC (Markov Chain Monte Carlo) family of algorithms helps us do. The <em>univariate</em> normal distribution is relatively simpler, can be sampled directly, or can be computed using numerical integration. Even straightforward, a clean formula exists for the PDF of a normal distribution.</p>
+<figure id="e98f"><img alt="" decoding="async" height="87" loading="lazy" src="/assets/posts/8d40126e5806b50f.jpg" width="403"/><figcaption>Image Courtesy: <a href="https://en.wikipedia.org/wiki/Normal_distribution">https://en.wikipedia.org/wiki/Normal_distribution</a></figcaption></figure>
+<p id="e47a">Fine. We got lucky. But we don’t get lucky everywhere. Knowing a closed form expression of a distribution isn’t the same as generating a random sample. This is the problem MCMC, and Metropolis-Hastings helps us solve.</p>
+<h2 id="13a1">The Banana Distribution</h2>
+<p id="f638">Let’s look at the following probability distribution (also called the Banana distribution due to its distinctive shape like a banana). Weirdly shaped, isn’t it?</p>
+<p id="2fd9">Now, consider that we are interested in generating a random sample from this distribution — how do we that? Importance sampling? integration? Turns out: better and powerful methods exist. <em>Here, we get extremely lucky.</em></p>
+<figure id="fa2f"><img alt="" decoding="async" height="398" loading="lazy" src="/assets/posts/9a83dba104bc1198.png" width="800"/><figcaption>Banana Distribution</figcaption></figure>
+<p id="39b1">The code for the probability density and plotting is as follows:</p>
+<pre id="14b2"><code class="language-python"><span class="hljs-comment"># define target density of simple banana shaped distribution</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title">target_banana</span>(<span class="hljs-params">x</span>):
+
+  xx, xy = x
+
+  <span class="hljs-comment"># apply banana transformation</span>
+  xy = xy + (xx**<span class="hljs-number">2</span> + <span class="hljs-number">1</span>)
+
+  <span class="hljs-comment"># find probability</span>
+  prob = stats.multivariate_normal.pdf([xx, xy], mean=[<span class="hljs-number">0</span>, <span class="hljs-number">0</span>], cov=[[<span class="hljs-number">1</span>, <span class="hljs-number">0.9</span>], [<span class="hljs-number">0.9</span>, <span class="hljs-number">1</span>]])
+
+  <span class="hljs-keyword">return</span> prob
+
+<span class="hljs-comment"># plot target density in 2d on left subplot and 3d on right subplot</span>
+
+fig = plt.figure(figsize=(<span class="hljs-number">12</span>, <span class="hljs-number">6</span>))
+ax1 = fig.add_subplot(<span class="hljs-number">121</span>)
+ax2 = fig.add_subplot(<span class="hljs-number">122</span>, projection=<span class="hljs-string">'3d'</span>)
+x = np.linspace(-<span class="hljs-number">5</span>, <span class="hljs-number">5</span>, <span class="hljs-number">100</span>)
+y = np.linspace(-<span class="hljs-number">10</span>, <span class="hljs-number">2</span>, <span class="hljs-number">100</span>)
+X, Y = np.meshgrid(x, y)
+Z = np.zeros_like(X)
+
+<span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(X.shape[<span class="hljs-number">0</span>]):
+    <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(X.shape[<span class="hljs-number">1</span>]):
+        Z[i, j] = target_banana([X[i, j], Y[i, j]])
+
+ax1.contourf(X, Y, Z, levels=<span class="hljs-number">50</span>, cmap=<span class="hljs-string">'viridis'</span>)
+ax1.set_title(<span class="hljs-string">'Target Density Contour Plot'</span>)
+ax1.set_xlabel(<span class="hljs-string">'x'</span>)
+ax1.set_ylabel(<span class="hljs-string">'y'</span>)
+
+ax2.plot_surface(X, Y, Z, cmap=<span class="hljs-string">'viridis'</span>)
+ax2.set_title(<span class="hljs-string">'Target Density Surface Plot'</span>)
+ax2.set_xlabel(<span class="hljs-string">'x'</span>)
+ax2.set_ylabel(<span class="hljs-string">'y'</span>)
+ax2.set_zlabel(<span class="hljs-string">'Density'</span>)
+
+plt.tight_layout()
+plt.show()</code></pre>
+<h2 id="36ee">Markov Chains</h2>
+<p id="a38d">Before going any further, let’s take a step back and understand what are <strong>Markov Chains, </strong>and inevitably, the Markovian property of systems.</p>
+<p id="8fa4">Most physical systems behave in accordance to the Markovian property, meaning their future is only determined by their present, and not on the events that happened in the past.</p>
+<p id="09dd">Consider a car driving straight on a road from point A, to B. Let’s say you take an hour to complete this journey — now think about this, does it matter how early you arrived at A, or how fast you drove to arrive at point A, or how much time you spent on your journey till point A? Irrespective of how you reached point A, the journey from A to B remains the same — the probability of your next position depends only on where you are now, not the route you took to get there.</p>
+<blockquote id="bc16">This “<strong>memorylessness</strong>”, or the tendency of systems to forget what happened in the past, and exhibit future behavior based on their present state is called the Markovian property.</blockquote>
+<p id="30a7">All Markov systems can be described with states, and the state transition matrix. For instance, in the car example above, the states can be the car’s position, velocity, acceleration, amount of fuel left and so on. The state transition matrix, in simple words, is a collection of mathematical rules, which dictate how the system will behave (probabilistically) when it is in a particular state <em>S1</em> at time <em>t</em>, and goes to the next state <em>S2 </em>at time <em>t+1</em>.</p>
+<figure id="8da6"><img alt="" decoding="async" height="85" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*ss5Y4aNJSTFH8wlyvPnHBg.png" width="1492"/><figcaption>Probability of transition from X_n to <em>X_(n+1)</em> <strong>only depends on X_n</strong>; and not on the <strong>past history</strong></figcaption></figure>
+<p id="8761">When you initialize (or start observing/recording/measuring) a system, you record the sequence of states, i.e., {<em>S1, S2, S3, …, Sn}</em>; which occur at times {<em>t0,t1, t2, t3, …, tn}</em>. This sequence of states or observations of the system (which follows the Markovian property) is called a <strong>Markov Chain</strong>.</p>
+<h2 id="2a35">The Metropolis-Hastings Algorithm</h2>
+<p id="9464">Let’s integrate all what we learnt till now — how is the sampling problem relevant to the Banana Distribution, and Markov Chains. One second, where did Markov Chain come from? How did it enter our probability distribution and estimation equation?</p>
+<p id="5536">Turns out, the basic idea behind all MCMC algorithms is extremely simple: we define a Markov Chain over the domain such that its <strong>stationary distribution</strong> eventually equals our target <em>p(x)</em>. Ringing any bells? This is the same <em>p(x)</em> we wanted to sample from in the first place. By using MCMC, we generate a population of states that, in the limit, converge to the exact probability distribution we want to estimate. Within the vast family of MCMC methods, <strong>Metropolis-Hastings</strong> stands out as the most prominent.</p>
+<figure id="9d69"><img alt="" decoding="async" height="180" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*OeQ6jTp_b479S9p7rbF4UQ.png" width="615"/><figcaption><strong>Markov Chain Monte Carlo Family of Algorithms</strong></figcaption></figure>
+<h3 id="a96f">How do we generate these subsequent Markov States?</h3>
+<p id="17a9">It’s a 2-step process to generate <em>x_{n+1}</em> from state <em>x_n</em> which is comprised of the <strong>proposal </strong>step, and then the <strong>accept-reject</strong> step.</p>
+<h3 id="04d9">The Proposal Step</h3>
+<p id="7653">Before we start the Markov Chain generation, we form a proposal distribution, from where we will generate samples. This distribution is something we already know how to sample from — a normal distribution is very widely used since its properties are known, as well as sampling mechanisms exist and are known.</p>
+<p id="f0c5">Consider you are currently at the Markov State <em>x_n</em>, and now you want to generate the next state. Let’s assume <em>x*</em> to be the next candidate. The sampling probability of x* can be defined as follows:</p>
+<figure id="38ee"><img alt="" decoding="async" height="73" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*vPF5VwIXUieBOQctcapEXA.png" width="366"/><figcaption>q is the proposal distribution</figcaption></figure>
+<p id="b3ab">Also remember that the proposal distribution depends on the current state of the Markov Chain. If we use the normal distribution as the proposal as stated above, we get (centered around the current state; and the standard deviation can be tuned; higher values means a wider domain to sample from)</p>
+<figure id="5bf7"><img alt="Figure 8 from The Algorithms That Unlock Bayesian Inference: Part 1: Metropolis Hastings" decoding="async" height="97" loading="lazy" src="/assets/posts/c17227789911ffdb.png" width="475"/></figure>
+<p id="a3c5">So we pick a sample from this distribution <em>x*</em>, and that becomes the proposal.</p>
+<h3 id="eab3">To Accept or Not to Accept?</h3>
+<p id="220e">Before we look into the accept-reject step, let’s refresh our memory with the concept of Bayesian inference, and the Bayes’ rule. The Bayes’ rule computes the posterior probability of an event (the probability of an event happening obtained by updating the prior with new information), and is formulated as follows:</p>
+<figure id="e22b"><img alt="" decoding="async" height="47" loading="lazy" src="https://cdn-images-1.medium.com/max/800/0*cj7Uosd9k3rCqhms" width="219"/><figcaption>Bayes’ Rule, Courtesy: <a href="https://en.wikipedia.org/wiki/Bayesian_inference#Introduction_to_Bayes%27_rule">https://en.wikipedia.org/wiki/Bayesian_inference</a></figcaption></figure>
+<p id="54ce">There are 4 terms in the Bayes’ rule, namely the prior, likelihood, evidence and the posterior. <em>H</em> denotes the event whose probability we want to compute, and which can be affected by other events taking place, and <em>E</em> is the evidence whose occurrence can affect the probability of <em>H.</em></p>
+<ol><li id="224a">P(E): Probability of event <em>E</em> happening or “evidence”</li><li id="4ba4">P(H): Prior probability of event <em>H </em>happening (initial guess)</li><li id="7375">P(E | H): Probability that event E would happen, given that H has already happened: “likelihood”</li><li id="45c6">P(H | E): Probability that event H happens, given that event E has happened: “posterior”</li></ol>
+<p id="3df0">Essentially, the Bayes’ rule is used to update the conditional probability of an event H, based on another event happening. The P(E) is used as a normalizing constant to make sure posterior probabilities sum to 1.</p>
+<p id="34ae">We use a s very similar logic in the Accept-Reject step. Here <em>E</em>, meaning evidence is actually the observed parameters, and <em>H </em>is the hypothesized parameters. With every new observation <em>E</em>, we update <em>H</em> to reflect the effect of new data we have obtained.</p>
+<p id="3c7a">You can clearly draw parallels between this and the Predict-Update step cycle in Kalman filtering. There, the Kalman Gain, acts as a knob to decide the amount of relative trust placed on sensor observations, and model propagated data.</p>
+<p id="e8d8">Okay, back to the Accept-Reject step. Similar to how we formulated the Bayes’ rule, let’s formulate the acceptance probability (remember we are trying to decide whether we should accept the candidate generated in the proposal step into the Markov Chain — which is going to the approximation of the distribution we are trying to estimate — and eventually sample.)</p>
+<figure id="50bc"><img alt="" decoding="async" height="175" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*sSY4E1_NVOTU9xemGCK6cg.png" width="984"/><figcaption>Acceptance Probability</figcaption></figure>
+<p id="e131">Let’s make sense of this expression now. Recall that <em>p </em>is our target probability distribution. And <em>q</em> is what we call as the proposal distribution. Now what is this ratio suggesting?</p>
+<p id="0fe3">The first ratio, i.e., <em>p(x*)/p(x_n) </em>is the ratio of the old state, and the new proposed state. If <em>p(x*)/p(x_n) &gt; 1, </em>then it is suggesting that the new candidate is in a higher probability region — which is encouraging the switch.</p>
+<p id="bc86">The second ratio, or the ratio of proposals <em>q(x_n|x*)/q(x*|x_n) </em>represents the ‘Bias Correction’ of the sampling method.</p>
+<ol><li id="899c"><em>q(x_n | x*): </em>is the probability of jumping back to the old state</li><li id="58a8"><em>q(x* | x_n): </em>is the probability of jumping to the new state</li></ol>
+<p id="fba0">This ratio penalizes the ‘easier’ jumps, and boosts the ‘harder’ jumps to reduce your sampling bias. (Here, easier means, going from the low probability region to a high probability region).</p>
+<p id="b4de">At last, product of these two ratios is compared to 1, since probabilities can only lie between zero and unity.</p>
+<p id="4967">If the proposal distribution is symmetric — for instance a normal distribution, then the proposal ratio becomes unity, and this is a special case of the Metropolis-Hastings algorithm — often called the Metropolis algorithm (meh! Did you think it would have a fancier name? lol)</p>
+<h3 id="5f44">Filtering the Proposal</h3>
+<p id="92f4">Let’s understand this in a different way. Simply put, we always sample from the proposal distribution. So, if we keep on accepting every candidate from the proposal — the Markov chain will end up being exactly the same as the proposal.</p>
+<p id="40f2">The magic is in the ‘Accept-Reject’ step. It acts as a filter — taking the stream of ‘proposed’ candidates and probabilistically blocking them. It lets good samples (having high target probability), pass through easily, and blocks the bad samples effectively forcing the chain to stay in the good spot.</p>
+<p id="cfff">Note that if the candidate is rejected, the next state in the Markov Chain is just the last state carried forward. An interesting thing to note is if the acceptance criteria is very very rigid, then there’s a chance that the Markov Chain contains many repeated states — hence the sample variance of the chain is low. We will discuss what is chain mixing in detail later on — but in this case, we can state that the chain has mixed poorly, meaning it has failed to explore the entire landscape, and only stayed on regions of high probability.</p>
+<hr/>
+<blockquote id="3526">If this technical deep-dive helped you solve a problem, consider supporting my work via <a href="http://paypal.me/SohamPhanse">Paypal</a>. It helps me keep these guides ad-free!</blockquote>
+<hr/>
+<h3 id="e446">Final Step</h3>
+<p id="337f">Now that we have generated our candidate, and computed the acceptance criteria, we make the decision about the new Markov state as follows:</p>
+<figure id="a111"><img alt="" decoding="async" height="172" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*L0F9yy94T05rQXjHBVQdDw.png" width="940"/><figcaption>Metropolis-Hastings Decision Making</figcaption></figure>
+<p id="7e42">here, <em>u </em>is drawn from a uniform distribution between 0 and 1. That’s all about the Metropolis-Hastings algorithm. We have devised a way to construct a Markov Chain of states using a proposal and a filter to estimate the target probability density which was unknown (in terms of sampling mechanism).</p>
+<hr/>
+<p id="6d86">There are several nuances and caveats to the <strong>Metropolis-Hastings</strong> algorithm that we will explore in upcoming posts. We’ll dive into a hands-on example with code to make these concepts stick — I know probability and statistics can be daunting, but I’ll do my best to provide simple, lucid explanations.</p>
+<p id="f704">That’s all for now! I hope you enjoyed this introduction. If you did, show some love — hit the clap button and subscribe to my profile and email notifications for more deep dives into math, code, and nature. Until next time, take care!</p>

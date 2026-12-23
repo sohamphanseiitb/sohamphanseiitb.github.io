@@ -1,0 +1,230 @@
+---
+title: 'Model Predictive Control in Python: All you need in 1 article!'
+topic: Control Systems
+summary: An introduction to model predictive control, connecting a model of the system, future predictions and optimization
+  to an implementable control algorithm in Python.
+excerpt: An introduction to model predictive control, connecting a model of the system, future predictions and optimization
+  to an implementable control algorithm in Python.
+reading_time: 10
+medium_url: https://medium.com/@soham.phanse/model-predictive-control-in-python-all-you-need-in-1-article-97f302b70aae
+medium_id: 97f302b70aae
+render_with_liquid: false
+permalink: /posts/model-predictive-control-in-python/
+---
+
+<p id="c3f4">Model Predictive Control (MPC) is a sophisticated control strategy that relies on a dynamic model of a system to predict its future behavior. By repeatedly solving an optimization problem over a finite time horizon, MPC calculates the control actions needed to achieve desired performance while respecting constraints. At each time step, the first control action is applied, and the process is repeated with updated measurements, creating a receding horizon approach. This allows MPC to effectively handle complex systems with multiple inputs and outputs, constraints, and even time delays, making it a powerful tool in various industries.</p>
+<figure id="4e89"><img alt="" decoding="async" height="408" loading="lazy" src="/assets/posts/82f3f555a08b85ce.png" width="800"/><figcaption><a href="https://ai.stanford.edu/blog/trajectory-forecasting/">https://ai.stanford.edu/blog/trajectory-forecasting/</a></figcaption></figure>
+<p id="1475">In this article we will look at an MPCC problem and solve it in Python! The problem we will be tackling here is as follows (borrowed from Notes of Prof. Christopher Vermillion, Fall 2024 Class MECHENG299–006: Applied Optimal Control, here’s how it goes)</p>
+<hr/>
+<h2 id="f87d"><strong>Problem:</strong></h2>
+<p id="e223">You are starting a solar-powered car service in the community of Yonder, where the land is perfectly flat. You decide to enter one of your cars<br/>into a 20-kilometer solar car race, which takes place on a perfectly flat route, where the solar resource varies as a function of spatial position along the route. In order to improve the performance of your car and enable it to travel through portions of the route without much solar resource, you also equip the vehicle with a battery, where the total state of charge (energy stored in the battery) can be modeled through the following differential equation:</p>
+<figure id="8dea"><img alt="Figure 2 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="102" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*h2qRKTpfMUKRRLMy84MSPw.png" width="825"/></figure>
+<p id="85b0">where Psun is the power available to the solar array (this number accounts for the array efficiency, which is assumed to be constant), a is the vehicle’s acceleration. Throughout this problem, we will treat the acceleration (a) as the control variable. And all the other variables are defined as follows:</p>
+<figure id="aee5"><img alt="Figure 3 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="353" loading="lazy" src="/assets/posts/ee63f8807f27f75e.png" width="800"/></figure>
+<p id="14b4">Suppose that the solar resource varies as a function of the position along the race route, x, as follows:</p>
+<figure id="4ba5"><img alt="Figure 4 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="268" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*tq5M78YxaGeFw_qtQJRJqg.png" width="898"/></figure>
+<p id="2ea2">Suppose, however, that the car only has access to a preview of the solar resource over a 500-meter distance horizon at any given point on the race course. Taking v(0) = 15 m/s, and Ebat(0) = 200 kJ, implement an<br/>MPC-based controller that determines a(k) based on a prediction and control horizon of Np = Nc = 50, the cost function (to be minimized) is the time required to traverse that horizon plus a penalty on large accelerations, i.e.:</p>
+<figure id="c4d1"><img alt="Figure 5 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="97" loading="lazy" src="/assets/posts/2412337a6c4881f9.png" width="800"/></figure>
+<p id="1a12">subject to the following constraints:</p>
+<figure id="a723"><img alt="Figure 6 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="133" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*_5_JbMpBhOf2tJNF_lwLPg.png" width="966"/></figure>
+<hr/>
+<p id="559c">Lets now see how we can tackle such a complex problem, we do it through code segments, and I will explain how it all works together. Lets first start with importing some essential Python libraries:</p>
+<h2 id="53ac">Pre-requisites</h2>
+<pre id="5921"><code class="language-python"><span class="hljs-keyword">import</span> numpy <span class="hljs-keyword">as</span> np
+<span class="hljs-keyword">from</span> scipy.optimize <span class="hljs-keyword">import</span> minimize
+<span class="hljs-keyword">from</span> tqdm <span class="hljs-keyword">import</span> tqdm
+<span class="hljs-keyword">import</span> matplotlib.pyplot <span class="hljs-keyword">as</span> plt
+<span class="hljs-keyword">import</span> seaborn <span class="hljs-keyword">as</span> sns</code></pre>
+<p id="1fe6">Now, lets define some system parameters and other essential constants we have found in the problem statement.</p>
+<pre id="0f94"><code class="language-python"><span class="hljs-comment"># System parameters</span>
+eta = <span class="hljs-number">0.9</span>                   <span class="hljs-comment"># Efficiency of the motor</span>
+C_rr = <span class="hljs-number">0.01</span>                 <span class="hljs-comment"># Rolling resistance coefficient</span>
+m = <span class="hljs-number">500</span>                     <span class="hljs-comment"># Mass of the vehicle (kg)</span>
+g = <span class="hljs-number">9.8</span>                     <span class="hljs-comment"># Gravitational acceleration (m/s^2)</span>
+rho = <span class="hljs-number">1.2</span>                   <span class="hljs-comment"># Air density (kg/m^3)</span>
+C_d = <span class="hljs-number">0.15</span>                  <span class="hljs-comment"># Drag coefficient</span>
+A_ref = <span class="hljs-number">1</span>                   <span class="hljs-comment"># Reference area (m^2)</span>
+dx = <span class="hljs-number">10</span>            <span class="hljs-comment"># Distance step (m)</span>
+dxc = <span class="hljs-number">2</span>                 <span class="hljs-comment"># Distance step (m) for simulation of continuous system</span>
+xfinal = <span class="hljs-number">20000</span>              <span class="hljs-comment"># in metres</span>
+xpreview = <span class="hljs-number">500</span>              <span class="hljs-comment"># in metres</span>
+
+<span class="hljs-comment"># Initial conditions</span>
+v0 = <span class="hljs-number">15</span>                     <span class="hljs-comment"># in m/s</span>
+E_bat0 = <span class="hljs-number">200000</span>             <span class="hljs-comment"># in J</span>
+x0 = <span class="hljs-number">0</span>                      <span class="hljs-comment"># in m</span>
+t0 = <span class="hljs-number">0</span>                      <span class="hljs-comment"># s</span>
+
+<span class="hljs-comment"># MPC parameters</span>
+Np = <span class="hljs-number">50</span>                              <span class="hljs-comment"># Prediction horizon</span>
+Nc = <span class="hljs-number">50</span>                              <span class="hljs-comment"># Control horizon</span>
+sim_steps = <span class="hljs-built_in">int</span>(xfinal/dx)  <span class="hljs-comment"># Total simulation steps (20 km / 10 m) = 2000 steps</span>
+
+<span class="hljs-comment"># Constraints</span>
+v_min, v_max = <span class="hljs-number">0</span> , <span class="hljs-number">30</span>                <span class="hljs-comment"># m/s</span>
+E_bat_min, E_bat_max = <span class="hljs-number">1000</span>, <span class="hljs-number">200000</span></code></pre>
+<p id="5b75">We make a function to output the value of the solar profile in space as follows:</p>
+<pre id="4649"><code class="language-python"><span class="hljs-comment"># Solar power function</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title">solar_power</span>(<span class="hljs-params">x</span>):
+    <span class="hljs-keyword">if</span> x&gt;=<span class="hljs-number">0</span> <span class="hljs-keyword">and</span> x &lt;= <span class="hljs-number">5000</span>:  <span class="hljs-comment"># 0-5 km</span>
+        <span class="hljs-keyword">return</span> <span class="hljs-number">1000</span>
+    <span class="hljs-keyword">elif</span> x&gt;<span class="hljs-number">5000</span> <span class="hljs-keyword">and</span> x &lt;= <span class="hljs-number">10000</span>: <span class="hljs-comment"># 5-10 km</span>
+        <span class="hljs-keyword">return</span> <span class="hljs-number">800</span>
+    <span class="hljs-keyword">elif</span> x&gt;<span class="hljs-number">10000</span> <span class="hljs-keyword">and</span> x &lt;= <span class="hljs-number">15000</span>: <span class="hljs-comment"># 10-15 km</span>
+        <span class="hljs-keyword">return</span> <span class="hljs-number">1200</span>
+    <span class="hljs-keyword">else</span>: <span class="hljs-comment"># 15-20 km</span>
+        <span class="hljs-keyword">return</span> <span class="hljs-number">1000</span></code></pre>
+<p id="417f">You can plot it to find it looks as follows:</p>
+<figure id="7294"><img alt="" decoding="async" height="459" loading="lazy" src="/assets/posts/e3aa51f6fbde5925.png" width="583"/><figcaption>Solar Power Profile</figcaption></figure>
+<h2 id="f244">System Dynamics</h2>
+<p id="7339">We now discretize the system dynamics using the forward euler scheme as follows:</p>
+<figure id="c9ba"><img alt="Figure 8 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="213" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*KPKY0Xwpo-uH9--3hPAZ5w.png" width="766"/></figure>
+<p id="5ba4">By, Q(E_bat), we mean that it can either be E_bat or some function of E_bat which is usually an RK4 update algorithm or so.</p>
+<figure id="2c23"><img alt="Figure 9 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="139" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*t0Z7VbnVVg41b0n5WZNhSg.png" width="319"/></figure>
+<pre id="e2e3"><code class="language-python"><span class="hljs-comment"># System dynamics</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title">system_dynamics</span>(<span class="hljs-params">X, a, P_sun</span>):
+    E_bat, v = X                        <span class="hljs-comment"># State variables</span>
+    dE_bat = P_sun - (v/eta) * (m*a + C_rr*m*g + <span class="hljs-number">0.5</span>*rho*v**<span class="hljs-number">2</span>*C_d*A_ref)
+    dv = a
+    <span class="hljs-keyword">return</span> np.array([dE_bat, dv])       <span class="hljs-comment"># Return the derivative of the state</span></code></pre>
+<p id="baeb">To propagate the system dynamics in discrete time we implement an improved RK4 scheme (4th order Runge-Kutta) as follows:</p>
+<figure id="de99"><img alt="Figure 10 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="805" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*cy8B6ZDS1y7LcHVM4X-Unw.png" width="756"/></figure>
+<p id="2fd2">For all practical purposes, any numerical scheme works (even something as simple as Forward Euler, but RK4 works the best for accuracy and efficiency).</p>
+<pre id="08bd"><code class="language-bash"><span class="hljs-comment"># refined rk4 method for state update</span>
+def rk4_update(X, a, dx):
+
+    E_bat, v, t, x = X
+    P_sun = solar_power(x)
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># Update velocity using the equation of motion: v^2 = v_0^2 + 2aΔx</span>
+    v_next = v + a*dx/v <span class="hljs-comment">#can also use the other kinematic approximation = np.sqrt(v**2 + 2*a*dx + eps)</span>
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># Calculate average velocity over the step</span>
+    v_avg = (v + v_next) / 2
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># Update battery energy using RK4</span>
+    k1 = P_sun - (v/eta) * (m*a + C_rr*m*g + 0.5*rho*v**2*C_d*A_ref)
+    k2 = P_sun - (v_avg/eta) * (m*a + C_rr*m*g + 0.5*rho*v_avg**2*C_d*A_ref)
+    k3 = P_sun - (v_avg/eta) * (m*a + C_rr*m*g + 0.5*rho*v_avg**2*C_d*A_ref)
+    k4 = P_sun - (v_next/eta) * (m*a + C_rr*m*g + 0.5*rho*v_next**2*C_d*A_ref)
+&#32;&#32;&#32;&#32;
+    E_bat_next = E_bat + (dx/v_avg) * (k1 + 2*k2 + 2*k3 + k4) / 6
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># Update time</span>
+    t_next = t + 2*dx / (v + v_next)
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># Update position</span>
+    x_next = x + dx
+&#32;&#32;&#32;&#32;
+    <span class="hljs-built_in">return</span> np.array([E_bat_next, v_next, t_next, x_next])</code></pre>
+<h2 id="62c4">Cost Function and Constraints</h2>
+<p id="68e5">Now, we define the cost function (which we want to optimize with the MPC control inputs) as given in the problem:</p>
+<figure id="5f55"><img alt="Figure 11 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="111" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*YXaXgntZC8NaBHie1tF-Eg.png" width="781"/></figure>
+<p id="6fde">where k is the index of the outer simulation loop, where at each k, the MPC predicts the trajectory for the next Np number of steps, and hence the running cost for that step k is the expected time to traverse that prediction horizon as well as the predicted control output at each step i of the prediction horizon (i is the index of the inner loop).</p>
+<pre id="a741"><code class="language-python"><span class="hljs-comment"># Cost function for MPC</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title">cost_function</span>(<span class="hljs-params">a, X</span>):
+    E_bat, v, t, x = X                 <span class="hljs-comment"># extract the state variables</span>
+    t_start = t
+    J = <span class="hljs-number">0</span>
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(Np):
+        X = rk4_update([E_bat, v, t, x], a[i], dx)  <span class="hljs-comment"># simulate the system and get the next state</span>
+        E_bat, v, t, x = X              <span class="hljs-comment"># extract the state variables</span>
+        J += <span class="hljs-number">10</span> * a[i]**<span class="hljs-number">2</span>               <span class="hljs-comment"># add penalty for control signal</span>
+    J += (t - t_start)                  <span class="hljs-comment"># add penalty for time taken</span>
+    <span class="hljs-keyword">return</span> J</code></pre>
+<p id="4fb0">The non-linear constraints can be defined as follows:</p>
+<figure id="b31e"><img alt="Figure 12 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="114" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*l6IRpJhVumW8chjXbCTurA.png" width="412"/></figure>
+<pre id="c26e"><code class="language-python"><span class="hljs-comment"># Nonlinear constraints for optimization</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title">nlcon</span>(<span class="hljs-params">a, X</span>):
+    E_bat, v, t, x = X               <span class="hljs-comment"># extract the state variables</span>
+    c = []
+    <span class="hljs-comment"># Np is the prediction horizon</span>
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(Np):
+        X = rk4_update([E_bat, v, t, x], a[i], dx)                              <span class="hljs-comment"># simulate the system and get the next state</span>
+        E_bat, v, t, x = X                                                      <span class="hljs-comment"># extract the state variables</span>
+        c.extend([v_min - v, v - v_max, E_bat_min - E_bat, E_bat - E_bat_max])  <span class="hljs-comment"># add constraints</span>
+    <span class="hljs-keyword">return</span> np.array(c)</code></pre>
+<p id="f546">Note that the velocity is measured in m/s and Energy of battery is in Joules. Also, note that the constraint has to be applied at every time step, hence you can see in the for loop in the code segment above, for every value of iteration index i, the constraints are appended.</p>
+<h2 id="f7c3">Main Simulation Loop</h2>
+<ol><li id="616e">Create Variables to store the states E_bat, v, t and the independent variable x as well as the control input.</li></ol>
+<p id="c30c">2. We start looping through the outer loop, here the index k runs from 0 to N-1, note that this N is not equal to Np.</p>
+<figure id="eb80"><img alt="Figure 13 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="66" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*mU3_BB_YdVYz4PEsJ3R49g.png" width="160"/></figure>
+<p id="42f5">3. Store the state values at the current iteration index k.</p>
+<p id="f948">4. Define bounds on the control input if applicable.</p>
+<p id="a7be">5. Define constraints on the decision variable.</p>
+<p id="d65a">6. Define the objective function and minimize. Note that in the scipy.minimize function, we are sending a function placeholder which depends on acceleration, and for the given cost function (remember that the cost function is computed for the next Np steps), constraints. We also send in an arbitrary initial value of the initial acceleration as an initial guess to the optimization function. (check variable <code>a_init</code> : we can also define <code>a_init</code> as a constant array taking acceleration values from the previous step as a warm start)</p>
+<p id="f823">7. We consider the first control signal (first as in, first step) of the generated control output for the next Np steps. And we propagate the states with this new acceleration value.</p>
+<p id="5118">8. Now there is another small trick in here, to improve the accuracy of the MPC model, we can simulate the system at smaller timesteps than used for the outer loops, hence if the outer loop step is Δ, and inner update loop step is δ, and we consider the acceleration to be constant over the inner loop. We can also choose to keep it simple and only simulate using the same outer loop timestep.</p>
+<pre id="b06c"><code class="language-python"><span class="hljs-comment"># Main simulation loop</span>
+x_array = [x0]
+v_array = [v0]
+E_bat_array = [E_bat0]
+t_array = [t0]
+a_array = []
+
+<span class="hljs-keyword">for</span> k <span class="hljs-keyword">in</span> tqdm(<span class="hljs-built_in">range</span>(sim_steps - <span class="hljs-number">1</span>)):
+    X = np.array([E_bat_array[k], v_array[k], t_array[k], x_array[k]])
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># Solve MPC optimization problem</span>
+    a_init = np.zeros(Np)                           <span class="hljs-comment"># initial guess for control signal</span>
+    bounds = [(-<span class="hljs-number">10</span>, <span class="hljs-number">10</span>)] * Np&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;
+    cons = {<span class="hljs-string">'type'</span>: <span class="hljs-string">'ineq'</span>, <span class="hljs-string">'fun'</span>: <span class="hljs-keyword">lambda</span> a: -nlcon(a, X)}  <span class="hljs-comment"># nonlinear constraints</span>
+    result = minimize(<span class="hljs-keyword">lambda</span> a: cost_function(a, X), a_init, method=<span class="hljs-string">'SLSQP'</span>, bounds=bounds, constraints=cons) <span class="hljs-comment"># optimization</span>
+&#32;&#32;&#32;&#32;
+    a = result.x[<span class="hljs-number">0</span>]
+    a_array.append(a)       <span class="hljs-comment"># only store the first control signal</span>
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># continous system simulation</span>
+    <span class="hljs-comment"># Update state using RK4 method - using smaller step size for inner loop</span>
+    ac = np.ones(<span class="hljs-built_in">int</span>(dx/dxc)) * a
+    <span class="hljs-keyword">for</span> jj <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-built_in">int</span>(dx/dxc)):
+        X_next = rk4_update(X, ac[jj], dxc)
+        X = X_next
+
+    <span class="hljs-comment">#X_next = rk4_update(X, a, dxc) # normal - using same step as outer loop</span>
+&#32;&#32;&#32;&#32;
+    E_bat_array.append(X_next[<span class="hljs-number">0</span>])
+    v_array.append(X_next[<span class="hljs-number">1</span>])
+    t_array.append(X_next[<span class="hljs-number">2</span>])
+    x_array.append(X_next[<span class="hljs-number">3</span>])
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># Break if we've reached the end of the race</span>
+    <span class="hljs-keyword">if</span> x_array[-<span class="hljs-number">1</span>] &gt;= xfinal:
+        <span class="hljs-keyword">break</span></code></pre>
+<h2 id="056d">Plot</h2>
+<p id="675c">We plot the control signal inputs as well the output state variables:</p>
+<pre id="53eb"><code class="language-php"><span class="hljs-comment"># Plot results</span>
+<span class="hljs-comment"># make beautiful plots using seaborn</span>
+sns.<span class="hljs-title">set_context</span>(<span class="hljs-string">"talk"</span>)
+sns.<span class="hljs-title">set_style</span>(<span class="hljs-string">"whitegrid"</span>)
+sns.<span class="hljs-title">set_palette</span>(<span class="hljs-string">"husl"</span>)
+
+fig, axs = plt.<span class="hljs-title">subplots</span>(<span class="hljs-number">3</span>, <span class="hljs-number">1</span>, figsize=(<span class="hljs-number">12</span>, <span class="hljs-number">8</span>))
+
+axs[<span class="hljs-number">0</span>].<span class="hljs-title">plot</span>(np.<span class="hljs-keyword">array</span>(x_array[:-<span class="hljs-number">1</span>])/<span class="hljs-number">1000</span>, v_array[:-<span class="hljs-number">1</span>])
+axs[<span class="hljs-number">0</span>].<span class="hljs-title">set_xlabel</span>(<span class="hljs-string">'Position (km)'</span>)
+axs[<span class="hljs-number">0</span>].<span class="hljs-title">set_ylabel</span>(<span class="hljs-string">'Velocity (m/s)'</span>)
+axs[<span class="hljs-number">0</span>].<span class="hljs-title">set_title</span>(<span class="hljs-string">'Velocity Profile'</span>)
+
+axs[<span class="hljs-number">1</span>].<span class="hljs-title">plot</span>(np.<span class="hljs-keyword">array</span>(x_array[:-<span class="hljs-number">1</span>])/<span class="hljs-number">1000</span>, np.<span class="hljs-keyword">array</span>(E_bat_array[:-<span class="hljs-number">1</span>])/<span class="hljs-number">1000</span>)
+axs[<span class="hljs-number">1</span>].<span class="hljs-title">set_xlabel</span>(<span class="hljs-string">'Position (km)'</span>)
+axs[<span class="hljs-number">1</span>].<span class="hljs-title">set_ylabel</span>(<span class="hljs-string">'Battery State of Charge (kJ)'</span>)
+axs[<span class="hljs-number">1</span>].<span class="hljs-title">set_title</span>(<span class="hljs-string">'Battery State of Charge'</span>)
+
+axs[<span class="hljs-number">2</span>].<span class="hljs-title">plot</span>(np.<span class="hljs-keyword">array</span>(t_array[:-<span class="hljs-number">1</span>]), a_array)
+axs[<span class="hljs-number">2</span>].<span class="hljs-title">set_xlabel</span>(<span class="hljs-string">'Position (km)'</span>)
+axs[<span class="hljs-number">2</span>].<span class="hljs-title">set_ylabel</span>(<span class="hljs-string">'Acceleration (m/s^2)'</span>)
+axs[<span class="hljs-number">2</span>].<span class="hljs-title">set_title</span>(<span class="hljs-string">'Acceleration Profile'</span>)
+
+plt.<span class="hljs-title">tight_layout</span>()
+plt.<span class="hljs-title">show</span>()
+
+<span class="hljs-keyword">print</span>(f<span class="hljs-string">"Race completion time: {t_array[-1]:.2f} seconds"</span>)</code></pre>
+<figure id="7317"><img alt="Figure 14 from Model Predictive Control in Python: All you need in 1 article!" decoding="async" height="765" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*hY5C3LBWmdY_0APD36VH0w.png" width="1164"/></figure>
+<p id="ea18">You can see that we had levied a heavy cost on the acceleration input magnitude, and from the output, we can see that the MPC framework has tried to use as less control signal as possible. As well as the constraints on the velocity and E_bat are also satisfied. The race completion time came out to be around: <strong>1359.39 seconds</strong></p>
+<hr/>
+<blockquote id="f353">If this technical deep-dive helped you solve a problem, consider supporting my work via <a href="http://paypal.me/SohamPhanse">Paypal</a>. It helps me keep these guides ad-free!</blockquote>
+<hr/>
+<h2 id="fcce">Intuitive Explanation</h2>
+<p id="1d44">Since we were levying heavy penalty on any amount of control signal used: to minimize the time required to the complete the race could only be minimized by maintaining the same speed which the car initially had (which is also evident from the velocity plot, as the velocity mostly stays around the 15m/s), hence from that to complete a 20000m race at around 15m/s, it will at a rough estimate take around 1333 seconds — and we have gotten the result exactly around that. Now one might wonder if zero acceleration input was given then the cost would also have been minimal, and the vehicle would have cruised at its initial speed — but there are other constraints on the total available solar power as well as drag which keeps slowing the vehicle down. However our rough guesstimate comes quite close!</p>
+<p id="e6d5">That was all for MPC in Python! Hit the clap button if you liked the story and stay tuned for further posts.</p>

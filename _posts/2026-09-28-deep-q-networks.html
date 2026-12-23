@@ -1,0 +1,299 @@
+---
+title: 'Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks'
+topic: Reinforcement Learning
+summary: A practical implementation of deep Q-learning using the CartPole environment. Starting with state, action
+  and reward definitions, the article develops the agent, replay buffer and neural-network training loop in Python.
+excerpt: A practical implementation of deep Q-learning using the CartPole environment. Starting with state, action
+  and reward definitions, the article develops the agent, replay buffer and neural-network training loop in Python.
+reading_time: 13
+medium_url: https://medium.com/@soham.phanse/building-reinforcement-learning-algorithms-from-scratch-part-2-deep-q-networks-5ce02a3cd09a
+medium_id: 5ce02a3cd09a
+render_with_liquid: false
+permalink: /posts/deep-q-networks/
+---
+
+<p id="d27f">Last time, we implemented the Markov Reward Process from scratch. Let’s take a step further and implement Deep Q Networks another important Deep RL paradigm.</p>
+<hr/>
+<h2 id="46ac">Problem Formulation</h2>
+<figure id="b121"><img alt="" decoding="async" height="566" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*ra248oInHUC0WiFXRzI6Ww.png" width="700"/><figcaption>Inverted Pendulum</figcaption></figure>
+<p id="7cba">Let’s take a cart pole system, and our aim is keep the pole upright. Every time instant the pole stays upright, we get a reward — and every time instant it starts falling off, kills the reward. Let’s define this problem more formally using the Markov Notation:</p>
+<ol><li id="8d49">States S(t): 4D vector: [cart-position, cart-velocity, pole-angle, pole-angular-velocity]</li><li id="fcd8">Action A(t): Discrete control input: 0 (push left) or 1 (push right)</li><li id="f821">Reward R(t): +1 for every time step the pole stays upright</li><li id="c643">Number of episodes: 500</li><li id="25e3">Objective: Learn a policy pi(a|s) which maximum total cumulative future reward (return)</li></ol>
+<figure id="a876"><img alt="" decoding="async" height="135" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*o5E445nqbdYhWZD4f_tK_w.png" width="327"/><figcaption>Return Expression</figcaption></figure>
+<p id="25ac">6. gamma: discount factor : lies in [0, 1]</p>
+<p id="be03">7. Episode Ending Conditions:</p>
+<ul><li id="4fa3">| theta | &gt; 12 deg: The pole falls over</li><li id="89b3">|x| &gt; 2.4 units : the trolley slides off the screen bounds</li><li id="b951">Episode reaches 500 steps (for cartpole-v1)</li></ul>
+<p id="54c1">Let’s write some preliminary code:</p>
+<pre id="5e80"><code class="language-python"><span class="hljs-comment"># import libraries</span>
+<span class="hljs-keyword">import</span> torch
+<span class="hljs-keyword">import</span> gymnasium <span class="hljs-keyword">as</span> gym
+<span class="hljs-keyword">import</span> numpy <span class="hljs-keyword">as</span> np
+<span class="hljs-keyword">import</span> matplotlib.pyplot <span class="hljs-keyword">as</span> plt
+<span class="hljs-keyword">import</span> random
+<span class="hljs-keyword">from</span> collections <span class="hljs-keyword">import</span> deque</code></pre>
+<pre id="0c97"><code class="language-perl"><span class="hljs-comment"># 1. Initialize the cartpole environment State Space and Action Space Limits</span>
+<span class="hljs-comment"># add "render" mode as human to make sure to show pop up window showing cartpole dynamics</span>
+cartpole_env = gym.make(<span class="hljs-string">"CartPole-v1"</span>)
+
+<span class="hljs-comment"># 2. Inspect State Space and Action Space Limits</span>
+<span class="hljs-keyword">print</span>(<span class="hljs-string">"Action Space: "</span>, cartpole_env.action_space)
+<span class="hljs-keyword">print</span>(<span class="hljs-string">"Observation Space: "</span>, cartpole_env.observation_space)
+
+obsUpperBounds = cartpole_env.observation_space.high
+obsLowerBounds = cartpole_env.observation_space.low
+
+<span class="hljs-keyword">print</span>(<span class="hljs-string">"Cartpole Position Bounds: ["</span>, obsLowerBounds[<span class="hljs-number">0</span>], obsUpperBounds[<span class="hljs-number">0</span>], <span class="hljs-string">"]"</span>)
+<span class="hljs-keyword">print</span>(<span class="hljs-string">"Cartpole Velocity Bounds: ["</span>, obsLowerBounds[<span class="hljs-number">1</span>], obsUpperBounds[<span class="hljs-number">1</span>], <span class="hljs-string">"]"</span>)
+<span class="hljs-keyword">print</span>(<span class="hljs-string">"Cartpole Pole Angle Position Bounds: ["</span>, obsLowerBounds[<span class="hljs-number">2</span>], obsUpperBounds[<span class="hljs-number">2</span>], <span class="hljs-string">"]"</span>)
+<span class="hljs-keyword">print</span>(<span class="hljs-string">"Cartpole Pole Angular Velocity Bounds: ["</span>, obsLowerBounds[<span class="hljs-number">3</span>], obsUpperBounds[<span class="hljs-number">3</span>], <span class="hljs-string">"]"</span>)
+
+<span class="hljs-comment"># 3. Reset the environment to start a fresh episode</span>
+<span class="hljs-comment"># reset() returns initial state (observation) and info dictionary</span>
+
+<span class="hljs-keyword">state</span>, info = cartpole_env.reset(seed=<span class="hljs-number">42</span>)
+<span class="hljs-keyword">print</span>(<span class="hljs-string">"Initial State: "</span>, <span class="hljs-keyword">state</span>)</code></pre>
+<p id="3e30">Let’s run an episode with a random policy: (a policy is a map from the state space to the action space; which assigns probabilities of each action which can be taken when in a particular state s)</p>
+<pre id="e318"><code class="language-python"><span class="hljs-string">"""
+Keep looping till terminated or reach Number_of_episodes &gt; N (truncated):
+1. sample next action from the policy
+2. Implement next action and propagate system
+3. Collect next state of system, reward, terminated bool?, truncated bool?, and other misc info
+4. Add reward to total reward so far
+5. Increment n, and check if n &gt; N
+We did some funny business here by doing this 100 times to plot the reward histogram
+"""</span>
+
+<span class="hljs-comment"># 4. Run 1 Episode with a Random Policy</span>
+rewards = []
+
+<span class="hljs-comment"># index counter to keep track of episodes</span>
+i = <span class="hljs-number">0</span>
+
+<span class="hljs-comment"># run 100 episodes</span>
+<span class="hljs-keyword">while</span> (i &lt; <span class="hljs-number">100</span>):
+    terminated = <span class="hljs-literal">False</span>
+    truncated = <span class="hljs-literal">False</span>
+    total_reward = <span class="hljs-number">0</span>
+    step_count = <span class="hljs-number">0</span>
+    <span class="hljs-keyword">while</span> <span class="hljs-keyword">not</span> (terminated <span class="hljs-keyword">or</span> truncated):
+
+        <span class="hljs-comment"># Sample a completely random action (0 or 1)</span>
+        action = cartpole_env.action_space.sample()
+&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;
+        <span class="hljs-comment"># Apply action to step the dynamics forward by 1 time unit (dt)</span>
+        next_state, reward, terminated, truncated, info = cartpole_env.step(action)
+&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;
+        total_reward += reward
+        step_count += <span class="hljs-number">1</span>
+&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;
+     <span class="hljs-comment">#   print(f"Step {step_count:02d} | Action Taken: {action} | Pole Angle: {next_state[2]:.4f} rad | Reward: {reward}")</span>
+    <span class="hljs-comment">#print(f"\nEpisode finished after {step_count} steps with total reward: {total_reward}")</span>
+&#32;&#32;
+    rewards.append(total_reward)
+    i = i + <span class="hljs-number">1</span>
+
+    <span class="hljs-comment"># reset environment:</span>
+    cartpole_env.reset(seed=<span class="hljs-number">42</span>)
+
+cartpole_env.close()</code></pre>
+<pre id="d741"><code class="language-scss">plt<span class="hljs-selector-class">.hist</span>(rewards)
+plt<span class="hljs-selector-class">.xlabel</span>("Total Reward (Max: <span class="hljs-number">500</span>)")
+plt<span class="hljs-selector-class">.ylabel</span>("Frequency")
+plt<span class="hljs-selector-class">.title</span>("Total rewards for Cartpole with Random Policy")</code></pre>
+<figure id="e4f9"><img alt="Figure 3 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="454" loading="lazy" src="/assets/posts/3e738e76a2c050ac.png" width="563"/></figure>
+<p id="4b41">As you see here, a random policy can only take us so far. The rewards collected are all over the place, and they are so low in number. The maximum possible reward is 500 when the policy can keep the pole upright for the <strong>whole duration</strong> of the episode — 500 steps, but we are merely getting the best of <strong>70</strong>. Also awards with lower values are more likely. Let’s look at a way we can <strong><em>optimize the policy so as to maximize the reward.</em></strong></p>
+<h2 id="dfd9">Bellman Equation</h2>
+<p id="e72e">This is probably the most important equation in Reinforcement learning. Let’s start with the expression of return. For starters: <strong>Return</strong> (G)is the total reward in an episode (sum of all rewards on each step until the episode terminates/truncates)</p>
+<figure id="11fd"><img alt="Figure 4 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="205" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*a2Cs1EF7dZdl4Q0c57edMg.png" width="621"/></figure>
+<p id="b7ee">Let’s circle back and revise what the action value function was. The Action Value Function (<strong><em>Q</em></strong>): is the value (expected return, just like humans lol, even RL cares about return on investment — how good the return will be if I stay here?) of a certain state <strong><em>s</em></strong>, taking an action <strong><em>a</em></strong>, and then following a policy <strong><em>pi</em></strong> after that.</p>
+<figure id="daf5"><img alt="Figure 5 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="67" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*Na2GzfsNpSFCihsnAc30cA.png" width="441"/></figure>
+<p id="e953">Let’s substitute the value of the return Gt as we calculated above:</p>
+<figure id="3ba5"><img alt="Figure 6 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="66" loading="lazy" src="/assets/posts/7381f97ef1b08676.png" width="603"/></figure>
+<p id="2cc0">Since expectation operator is linear in nature, we expand it inside the brackets. Since gamma is a constant, it comes out of the expectation, and <em>R_{t+1}</em> is a constant, since <em>S_t</em>, and <em>A_t</em> are fixed. Hence we can write the following:</p>
+<figure id="e4ff"><img alt="Figure 7 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="108" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*mYHQYets_IWrf72Ddo7x-g.png" width="1285"/></figure>
+<p id="8f5c">Substitute back, (using definition of Q) and we obtain the <strong>Bellman equation</strong>:</p>
+<figure id="2e53"><img alt="Figure 8 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="60" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*XCEwFaBuCW-hN_O7Q8B9sg.png" width="701"/></figure>
+<h2 id="b4c3">How to resolve this expectation operation?</h2>
+<p id="0636">An expectation is the average value:</p>
+<figure id="ad35"><img alt="Figure 9 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="121" loading="lazy" src="/assets/posts/f87a8c1146153575.png" width="489"/></figure>
+<p id="eed0">Similarly, we can solve for the expectation in policy <strong><em>pi</em></strong> as follows. Before that, also note that a <em>policy</em> is a mapping from the current state to the action taken:</p>
+<figure id="dc58"><img alt="Figure 10 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="62" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*QBGr9Md_RN6DNr9hjIGbFQ.png" width="188"/></figure>
+<p id="d512">Policies can be deterministic or stochastic as follows:</p>
+<figure id="8cb6"><img alt="Figure 11 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="135" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*wCPd77KNtHHrXXrCnEtZAw.png" width="410"/></figure>
+<p id="f151">Assuming we have a stochastic policy, then the expectation can be computed as:</p>
+<figure id="9de7"><img alt="Figure 12 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="70" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*dDMKYR0uKejE96tWw28HDQ.png" width="309"/></figure>
+<p id="e2e8"><strong><em>pi</em></strong> tells us the action to be taken in the current state. Because of stochastic system dynamics, taking an action <strong><em>a</em></strong>, doesn’t guarantee deterministic next state, and hence the reward as well. Hence, reaching the state <strong><em>s’</em></strong> and getting the reward <strong><em>r</em></strong>, given the current state was <strong><em>s</em></strong>, and the action taken was <strong>a </strong>— is probabilistic which is why we have to take an expectation. If the policy was not stochastic, we could predict with 100% accuracy what the state-action pair at each time step would look like. Okay, back to it, expand the expectation:</p>
+<figure id="7c41"><img alt="Figure 13 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="109" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*ZBDpkodHxpsiCK_tvUOO8w.png" width="1360"/></figure>
+<figure id="2f46"><img alt="Figure 14 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="198" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*o0-DnP87MN2pCLVHEqe9UQ.png" width="1179"/></figure>
+<p id="f5fa">Now, where is the inner summation coming from? The term we have resolved there is basically:</p>
+<figure id="cd21"><img alt="Figure 15 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="85" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*tg7H41P2hKLEybkA75H3tA.png" width="358"/></figure>
+<p id="ad18">How do we treat this? In the outer summation, we are computing the probability of reaching state <strong><em>s’</em></strong>, and getting reward <strong><em>r: p(s’, r | s, a)</em></strong>, but in the inner loop, once we multiply with the probability, we assume that we have reached state <strong><em>s’ </em></strong>and got reward <strong><em>r</em></strong>, now, what next? Policy <strong><em>pi</em></strong> recommends the next action <strong><em>a’</em></strong> (stochastically!).</p>
+<p id="e7b6">What is <strong><em>pi(a’ | s’)</em></strong>? It’s the probability of taking action <strong><em>a’</em></strong> while in state <strong><em>s’</em></strong>, when we are following policy <strong><em>pi</em></strong>. Because <strong><em>pi</em></strong> is stochastic, it can spit out multiple actions to take with a probability value attached to each. Hence, what is the action-value <strong><em>Q_pi(s’, a’)</em></strong> it’s the expected sum with <strong><em>pi(a’ | s’)</em></strong> as probabilities, and corresponding action values as weights.</p>
+<p id="01f3">Hence the action value of the next state is again an expectation in <strong><em>pi</em></strong>: (it’s the expectation of <strong><em>Q_pi(S_(t+1), A_(t+1))</em></strong> over actions drawn from <strong><em>pi </em></strong>at state <strong><em>s.</em></strong></p>
+<figure id="ce04"><img alt="Figure 16 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="150" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*U_xVGdxlv0-2hZ1AVCQ-vA.png" width="1087"/></figure>
+<h2 id="f4a5">Exploration-Exploitation</h2>
+<h3 id="f10d">Myopically Greedy Policy</h3>
+<p id="921b">Let’s design an extremely greedy policy: one which only looks in the very short term, in other words, is extremely myopic.</p>
+<figure id="5f6f"><img alt="Figure 17 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="79" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*zlCdTiR2RpWAN2dA5lxmTw.png" width="513"/></figure>
+<p id="d294">Myopic policy chooses that action, which has the highest Q-value, for that state-action pair. However, when we start any problem at hand, the Q-value function is not fully populated, hence many function values will still be 0 (what they were initialized with); and because of this myopic behavior, many Q-value pairs will be left unexplored, they will never receive an update. This can lead to getting stuck in <em>local minima.</em></p>
+<h3 id="a9b1">ϵ-<strong>greedy policy</strong></h3>
+<p id="c61f">Now, lets design a different policy which is greedy in general, but with a small probability ϵ, chooses a random action:</p>
+<figure id="e521"><img alt="Figure 18 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="175" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*rq7oYh3bGD_ZPjRsLwjJLA.png" width="849"/></figure>
+<p id="5eb6">ϵ can be made dynamically changing rather than having a constant value. Usually, ϵ values are high in the beginning and low towards the end.</p>
+<h2 id="6b47"><strong>Value Iteration</strong></h2>
+<blockquote id="5f56"><em>The most important aspect of any reinforcement learning problem is to find the globally optimal value function and optimal policy for the MDP which formulates the problem.</em></blockquote>
+<p id="83ff">Let’s initialize an action value function <strong><em>Q(s, a)</em></strong>. Since we don’t know any values, we will initialize all of them to 0. Let’s consider there are a total of <strong><em>s_m</em></strong> (<strong><em>s1, s2, …, s_m</em></strong>) states and <strong><em>a_n (a1, a2, …, an) </em></strong>actions. So, <strong><em>Q(s,a)</em></strong> is a <strong><em>s_m * a_n</em></strong> matrix.</p>
+<p id="4e2f">Value iteration is a process of finding the True Action-Value function of the MDP at hand. We will be using the Bellman Optimality equation. (Note the change we did as respect to Bellman Expectation equation — there we took an expectation wrt to the stochastic policy pi, here, we are outright assuming the optimal policy is myopic and greedy)</p>
+<figure id="8677"><img alt="Figure 19 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="100" loading="lazy" src="/assets/posts/cee5604cf53356e1.png" width="800"/></figure>
+<p id="1347">Also, called the Bellman optimality operator. And by Banach fixed-point theorem:</p>
+<figure id="143c"><img alt="Figure 20 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="88" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*N_dgq1018mFJ3sfBGMdbQQ.png" width="585"/></figure>
+<p id="0f81"><strong><em>Q*</em></strong> is the globally optimal value function. Here,</p>
+<figure id="15e2"><img alt="" decoding="async" height="78" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*Xrp0a9Z0siVrD5YeYdDqkQ.png" width="447"/><figcaption>Bellman Target</figcaption></figure>
+<p id="1349">is the Bellman target. It is the true value we want our network to predict. Why? Because we always want to go into states with high action-values. Look at the <strong><em>max_{a’}</em></strong>, it’s essentially saying: scan all the value functions at <strong>s’</strong> for all possible actions <strong><em>a’</em></strong> and find the maximum.</p>
+<h2 id="21bb"><strong>Policy Iteration</strong></h2>
+<p id="ae6f">Policy iteration also finds the optimal policy but through a different route. It initializes a random policy, then evaluates it, and iterates on it. Eventually the random policy converges towards the globally optimal policy.</p>
+<p id="daed">1. Policy Evaluation (Find action-value function for a given policy): Solve linear system for <strong><em>Q_pi</em></strong>:</p>
+<figure id="336c"><img alt="Figure 22 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="156" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*YsnvyUB4umCM6IGEXvJczQ.png" width="1063"/></figure>
+<p id="e029">2. Policy Iteration (update policy using estimate of action-value function from old policy):</p>
+<figure id="6586"><img alt="Figure 23 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="81" loading="lazy" src="/assets/posts/80eaa56b340c68af.png" width="682"/></figure>
+<p id="c1f5">In a nutshell:</p>
+<ol><li id="9941">Initialize <strong><em>pi</em></strong> random, initialize <strong><em>Q(s, a)</em></strong> with zeros everywhere</li><li id="7cca">Evaluate: Iterate expectation := <strong><em>Q_pi</em></strong></li><li id="3126">Improve: <strong><em>pi’(s) = arg max_{a} Q_pi (s, a)</em></strong></li><li id="5d15">Evaluate <em>pi’</em>: iterate expectation: = <strong><em>Q_pi’</em></strong> (can start from 0)</li><li id="9634">Repeat until <strong><em>pi’ = pi*</em></strong></li></ol>
+<h3 id="83e5"><strong>Bellman Expectation vs Bellman Optimality:</strong></h3>
+<p id="42d5"><strong>Bellman Expectation Equation (for <em>Q_pi</em>)</strong>: Finds Q-value function for a given policy (also called ‘evaluates a policy’). Uses the expected summation, because we are using policy <strong><em>pi</em></strong> and don ’t know how it operates.</p>
+<figure id="bcc1"><img alt="Figure 24 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="129" loading="lazy" src="/assets/posts/2f792f18b54436a3.png" width="466"/></figure>
+<p id="b661">If we do the iterations, then we will converge to <strong><em>Q_pi</em></strong> (the value of that policy). <strong>THIS IS NOT NECESSARILY the OPTIMAL value function.</strong></p>
+<figure id="4074"><img alt="" decoding="async" height="172" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*qCnH9Xh5IPYeZ_abl8ETsw.png" width="535"/><figcaption>Pi* and Q* is the globally optimal policy, and optimal action value function for the MDP in question</figcaption></figure>
+<p id="fa26"><strong>Bellman Optimality Equation (for <em>Q*</em>)</strong>: Finds the globally optimal Q-value function. Uses <strong><em>max_{a’}Q(s’, a’)</em></strong> it assumes we pick the best action at s’. Iterating this will directly lead us to the GLOBALLY OPTIMAL VALUE FUNCTION <strong><em>Q*</em></strong>, and the OPTIMAL POLICY <strong><em>pi*</em></strong>, which is as follows:</p>
+<figure id="a4ad"><img alt="Figure 26 from Building Reinforcement Learning Algorithms from Scratch! Part 2: Deep Q Networks" decoding="async" height="66" loading="lazy" src="/assets/posts/a5373af3b8a19b7b.png" width="394"/></figure>
+<h2 id="b7ab">DQN Implementation</h2>
+<p id="a1d7">Time to implement the concepts we learnt above to solve the keep cart-pole upright problem. DQN are usually architected as follows:</p>
+<ol><li id="b8a4">Input: State Only (4D)</li><li id="609e">Output: Q-value(s) for each action (since we have 2 actions — there are going to be 2 Q-values for each state. Q(s, 0), and Q(s, 1) OR Q(s, left), and Q(s, right))</li></ol>
+<p id="6578">The Input (State, Action) -&gt; Output (Scalar: Q(s, a)) design is usually used for Q-learning with a table or for actor-critic.</p>
+<blockquote id="487b"><strong>Why we not using Tabular Q-Learning?</strong></blockquote>
+<blockquote id="d5ba">Cart-Pole state is continuous (4-floats). A tabular Q-table would need discretization — grid size explodes and accuracy suffers are boundaries. DQN approximates Q(s, a) continuously with a network, removing the need for a grid.</blockquote>
+<pre id="1b07"><code class="language-python"><span class="hljs-comment"># nn.Module is Pytorch wrapper</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title">CartPoleDQN</span>(nn.Module):
+
+    <span class="hljs-string">"""&#32;
+    2 Layer Neural Network:
+    Layer 1: Fully connected: 4 States * 24 neurons
+    Layer 1-act: ReLU activation
+    Layer 2: Fully connected: 24 * 2 actions
+    """</span>
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title">__init__</span>(<span class="hljs-params">self, state_dim=<span class="hljs-number">4</span>, action_dim=<span class="hljs-number">2</span></span>):
+
+        <span class="hljs-built_in">super</span>(CartPoleDQN, self).__init__()
+&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;
+        self.layer1 = nn.Linear(state_dim, <span class="hljs-number">24</span>)
+        self.relu1 = nn.ReLU()
+        self.layer2 = nn.Linear(<span class="hljs-number">24</span>, action_dim)
+
+    <span class="hljs-comment"># pass the input through the network</span>
+    <span class="hljs-keyword">def</span> <span class="hljs-title">forward</span>(<span class="hljs-params">self, x</span>):
+
+        <span class="hljs-keyword">return</span> self.layer2(self.relu1(self.layer1(x)))</code></pre>
+<h2 id="7c63"><strong>Environment Interaction Loop</strong></h2>
+<p id="58b0">Let’s write the loop where in the agent interacts with the environment.</p>
+<ol><li id="0337">We run this for <strong><em>n</em></strong> episodes.</li><li id="bb91">Need to store the sequence <strong><em>s, a, r, s’</em></strong></li></ol>
+<p id="2069">There’s a very interesting gimmick we have done here: and also very counter intuitive.</p>
+<ol><li id="ab78">We initialize the problem at a random initial state <strong><em>s0</em></strong>.</li><li id="aadd">The Q-network knows nothing currently : it has random weights, and its generating random outputs.</li><li id="bbeb">Using this network as the <strong><em>Q</em></strong>-value function, we compute the Q-values at state <strong><em>s0:</em></strong> <strong><em>Q(s0, a_1), Q(s0, a_2), …, Q(s0, a_n)</em></strong>: and take an <strong><em>epsilon</em></strong>-greedy action <strong><em>a0 </em></strong>based on that.</li><li id="14ca">Based on the action <strong><em>a0</em></strong>, the state now progresses and our system reaches in the next state, and we get a reward for this.</li><li id="8b3b">Now, what was the prediction <strong><em>Q(s0, a_1), Q(s0, a_2)</em></strong>?: It was the network’s guess for “how good is action <strong><em>a_i</em></strong> at state <strong><em>s0</em></strong>”?</li><li id="d122">Target: According to the Bellman equation: what is the correct (most desirable) value of <strong><em>Q(s, a)</em></strong>? It is: <strong><em>r + gamma * max_a’ Q(s’, a’)</em></strong>, where <strong><em>s’</em></strong> is the state reached after state <em>s</em><strong> </strong>upon taking action <strong><em>a</em></strong>.</li></ol>
+<p id="4623">Note this expression one more Q-value — how do we find that? Again use the network. I know it’s counter-intuitive, we are computing the target to compute the <strong><em>loss = (target — prediction)</em></strong>², which will be used to update the Q-network. But to compute <em>target </em>as well as <em>prediction </em>we are using the same Q-network — which we know we want to train. So in essence we are using the same network to generate training data and then train itself.</p>
+<p id="9dca">Counter-Intuitive but works! Need to go into Banach Convergence and crazier shit, but not needed.</p>
+<h3 id="a745"><strong>Why we need Target Network?</strong></h3>
+<p id="280d">This is exactly why DQN needs a target network (frozen copy) — to stabilize this self-referential loop. Without it, the target moves every update, making training unstable. It’s like a dog chasing its own tail. Your intuition is spot on.</p>
+<figure id="1e77"><img alt="" decoding="async" height="568" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*Rm1JDa_55u-FQ3pylfExjA.png" width="1093"/><figcaption>DQN Training without a Frozen Target Network, generated by Gemini 3.6 Flash</figcaption></figure>
+<p id="4f6c">Lets’ write a couple of helper functions:</p>
+<pre id="29f8"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">epsilonGreed</span>(<span class="hljs-params">q_values, epsilon</span>):
+&#32;&#32;
+  <span class="hljs-comment"># generate a random number between 0 and 1</span>
+  <span class="hljs-keyword">if</span> np.random.rand() &lt; epsilon:
+          <span class="hljs-comment"># if less than epsilon: generate random exploratory action</span>
+          <span class="hljs-keyword">return</span> np.random.randint(<span class="hljs-number">0</span>, q_values.shape[<span class="hljs-number">0</span>])
+&#32;&#32;&#32;&#32;&#32;&#32;
+      <span class="hljs-comment"># otherwise choose the greedy action</span>
+      <span class="hljs-keyword">return</span> torch.argmax(q_values).item()</code></pre>
+<pre id="c14f"><code class="language-python"><span class="hljs-comment"># Setup environment &amp; model</span>
+cartpole_env = gym.make(<span class="hljs-string">"CartPole-v1"</span>)
+CartPoleRL = CartPoleDQN()
+
+<span class="hljs-comment"># choose Mean Square Loss and Adam optimizer</span>
+CartPoleLoss = nn.MSELoss()
+CartPoleOptimizer = torch.optim.Adam(CartPoleRL.parameters(), lr=<span class="hljs-number">0.001</span>)
+
+n_episodes = <span class="hljs-number">500</span>      <span class="hljs-comment"># number of episodes</span>
+gamma = <span class="hljs-number">0.99</span>          <span class="hljs-comment"># reward decay factor</span>
+epsilon = <span class="hljs-number">1.0</span>         <span class="hljs-comment"># starting value of epsilon</span>
+epsilon_min = <span class="hljs-number">0.01</span>    <span class="hljs-comment"># epsilon floored at this value</span>
+epsilon_decay = <span class="hljs-number">0.995</span> <span class="hljs-comment"># 0.5% decay per iteration</span>
+
+<span class="hljs-comment"># define optimizer and loss criterion: we shall use mean Square Loss and Stochastic Gradient Desc</span>
+<span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(n_episodes):
+
+    <span class="hljs-comment"># initialize episode with random state</span>
+    s0, info = cartpole_env.reset()
+
+    <span class="hljs-comment"># convert s0 to tensor</span>
+    s0 = torch.as_tensor(s0, dtype=torch.float32)
+
+    <span class="hljs-comment"># store: state, action taken, reward, next_state, and termination status</span>
+    perEpisodeStore = []
+
+    terminated, truncated = <span class="hljs-literal">False</span>, <span class="hljs-literal">False</span>
+
+    <span class="hljs-keyword">while</span> <span class="hljs-keyword">not</span> (terminated <span class="hljs-keyword">or</span> truncated):
+
+         <span class="hljs-comment"># zero the gradients, to ensure no accumulated gradients</span>
+        CartPoleOptimizer.zero_grad()
+
+        <span class="hljs-comment"># compute the Q-values using the network</span>
+        Qvals = CartPoleRL.forward(s0)
+
+        <span class="hljs-comment"># use epsilon-greedy stuff</span>
+        actIndex = epsilonGreed(Qvals, epsilon)
+
+        <span class="hljs-comment"># propagate the state using the obtained action</span>
+        next_state, reward, terminated, truncated, info = cartpole_env.step(actIndex)
+
+        <span class="hljs-comment">## done: terminated is where the CartPole fell off, so MDP failed</span>
+        <span class="hljs-comment">## done: truncated is where the number of iterations or max time steps ended</span>
+        <span class="hljs-comment">## for this example, it doesn't matter how the episode ended: can be configured via max_epipsode_steps in gym</span>
+        done = terminated <span class="hljs-keyword">or</span> truncated
+
+        <span class="hljs-comment"># convert next state to tensor</span>
+        next_state = torch.as_tensor(next_state, dtype=torch.float32)
+
+        <span class="hljs-comment"># now compute the best Qvalue that can be obtained at state = next_state</span>
+        <span class="hljs-comment"># Bellman Target: reward + gamma * argmax_a' Q^pi(s', a')</span>
+        <span class="hljs-keyword">if</span> done: <span class="hljs-comment"># no more gamma needed: last state</span>
+            <span class="hljs-comment"># convert target (float) to tensor</span>
+            target = torch.tensor(reward, dtype=torch.float32)
+        <span class="hljs-keyword">else</span>:
+            <span class="hljs-comment"># target shouldn't have gradients  </span>
+            <span class="hljs-keyword">with</span> torch.no_grad():
+                QnextState = CartPoleRL(next_state)
+                target  = reward + gamma * QnextState.<span class="hljs-built_in">max</span>()
+
+        <span class="hljs-comment"># compute loss: between what our network predicts and what we need</span>
+        predicted = Qvals[actIndex]
+        loss = CartPoleLoss(target, predicted)
+
+        <span class="hljs-comment"># Do backward pass and optimize gradients</span>
+        loss.backward()
+        CartPoleOptimizer.step()
+
+        <span class="hljs-comment"># store </span>
+        perEpisodeStore.append([s0, actIndex, reward, next_state, done])
+
+        <span class="hljs-comment"># update current state to next state</span>
+        s0  = next_state
+
+    <span class="hljs-comment"># store in global episodes</span>
+    bigStore.append(perEpisodeStore)
+
+    <span class="hljs-comment"># decay epsilon after each episode</span>
+    epsilon = <span class="hljs-built_in">max</span>(epsilon_min, epsilon * epsilon_decay)
+
+cartpole_env.close()</code></pre>
+<p id="a7a8">In this article, we covered a baseline version of implementing the Deep Q Networks paradigm. There are a lot more advanced concepts to cover which we made fleeting references to: Replay Buffer/Experience Replay, the Target network, Delusional Biases and Delusional Networks and so on.</p>
+<hr/>
+<p id="81d3">If this technical deep dive helped you, hit the clap button and subscribe to my profile and email notifications for more deep dives into math, code, and nature. It’s free for you, but it helps me a lot to reach more audiences interested in my content. Until next time, take care!</p>

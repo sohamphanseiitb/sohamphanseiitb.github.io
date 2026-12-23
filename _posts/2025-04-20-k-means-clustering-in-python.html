@@ -1,0 +1,502 @@
+---
+title: 'Computer Vision Explained in Python: Part 3: K-Means Clustering'
+topic: Computer Vision
+summary: How k-means clustering groups points by similarity and how the algorithm can be applied to computer vision.
+  Includes the mathematical intuition and implementation details in Python.
+excerpt: How k-means clustering groups points by similarity and how the algorithm can be applied to computer vision.
+  Includes the mathematical intuition and implementation details in Python.
+reading_time: 20
+medium_url: https://medium.com/ai-in-plain-english/classical-computer-vision-part-3-k-means-clustering-640cad7ad023
+medium_id: 640cad7ad023
+render_with_liquid: false
+permalink: /posts/k-means-clustering-in-python/
+---
+
+<p id="5526"><span>In</span> the realm of computer vision, image processing plays a fundamental role. It leverages techniques from linear algebra, essentially manipulating images as matrices, to extract meaningful information. A crucial step within this domain is feature extraction, where we identify and isolate key characteristics from the image data. This paves the way for higher-level tasks like object recognition or image classification. Today, we’ll delve into a specific image classification technique: <strong>K-means clustering</strong>. We’ll explore the K-means clustering algorithm, a widely used method, and implement it using Python code to gain hands-on experience. Why wait, lets get started!</p>
+<h3 id="cdcf">Unsupervised Learning</h3>
+<p id="64fd">As the name suggests, unsupervised learning is a type of machine learning in which the training of a model is not supervised using labels of the training dataset. Instead, models themselves attempt to find hidden patterns and insights from the given data. Unsupervised learning cannot be directly applied to a regression or classification problem because unlike supervised learning, we have the input data but no corresponding output data (no labels). The goal of unsupervised learning is to find the underlying structure of the dataset, group that data according to similarities, and represent the data in a compressed format.</p>
+<h3 id="c260">Clustering</h3>
+<p id="eb47">Clustering is a type of unsupervised learning which involves grouping of data points. Given a set of data points, we can use a clustering algorithm to classify each data point into a specific group. In theory, data points that are in the same group should have similar properties and/or features, while data points in different groups should have highly dissimilar properties and/or features. Some examples of popular clustering algorithms are:</p>
+<ol><li id="5165">K-Means Clustering</li><li id="94f1">Mean-Shift Clustering</li><li id="98db">Spectral Clustering</li><li id="b720">DBSCAN</li><li id="cd81">Gaussian Mixture Models (GMM)</li></ol>
+<p id="092c">In this article, we will be implementing k-means clustering and mean-shift clustering on the same dataset.</p>
+<h3 id="f2d0">K-Means Clustering</h3>
+<p id="8c0b">K-Means Clustering is one of the simplest unsupervised machine learning algorithms. You will first decide a number <em>k</em>, which corresponds to the number of clusters that you desire to have in your dataset. This number will also correspond to the number of centroids. A centroid is the location representing the center of a cluster. Each data point in your dataset is allocated to a specific cluster following a set of rules in an iterative manner. Also, the locations of the centroids are updated subsequently by averaging the data points assigned to the respective cluster. The <strong>‘means’</strong> in the k-Means Clustering refers exactly to this method of updating each cluster centroid.</p>
+<figure id="8885"><img alt="Figure 1 from Computer Vision Explained in Python: Part 3: K-Means Clustering" decoding="async" height="576" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*Qxdbjz0cBaqrWStIgk7x1g.gif" width="720"/></figure>
+<p id="8d3e">We will be carrying out the following task</p>
+<figure id="17cd"><img alt="" decoding="async" height="473" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*cMSEm-EwVhe-dYjoSd8-aw.jpeg" width="975"/><figcaption>Image Courtesy: Prof. Michael Bourke &amp; Prof. Mehrtash Harandi, Monash University</figcaption></figure>
+<p id="b927">We will be going the following series of tasks for image clustering using the k-means algorithm:</p>
+<ol><li id="7928"><strong>Task 1</strong> : Distance Function</li><li id="7384"><strong>Task 2</strong> : k-Means Clustering and visualisation</li><li id="a5ed"><strong>Task 3</strong> : k-Means++ Initialization</li><li id="be9c"><strong>Task 4</strong> : GMM: Analyzing Data Distributions.</li><li id="9337"><strong>Task 5</strong> : Mean Shift — Data Modelling via its distribution.</li><li id="3548"><strong>Task 6</strong> : Comparison between k-Means, k-Means++ Initialization and Mean-Shift.</li></ol>
+<pre id="eec5"><code class="language-python"><span class="hljs-comment"># library imports</span>
+
+<span class="hljs-keyword">import</span> matplotlib.pyplot <span class="hljs-keyword">as</span> plt&#32;&#32;
+<span class="hljs-keyword">from</span> mpl_toolkits <span class="hljs-keyword">import</span> mplot3d
+<span class="hljs-keyword">import</span> numpy <span class="hljs-keyword">as</span> np&#32;&#32;&#32;&#32;&#32;
+<span class="hljs-keyword">import</span> cv2
+<span class="hljs-keyword">import</span> time
+<span class="hljs-keyword">import</span> copy
+
+<span class="hljs-keyword">from</span> IPython.display <span class="hljs-keyword">import</span> clear_output
+<span class="hljs-keyword">from</span> matplotlib.colors <span class="hljs-keyword">import</span> ListedColormap</code></pre>
+<h3 id="fa31">Task 1: Distance Function</h3>
+<p id="111c">In this task, we build a helper function to compute the squared distance from a set of data points to a set of mean values (<em>aka</em> centroids). You are given a small dataset of five data points and two centroids for testing. Using your ‘dist2c’ function, you will compute distances from each centroid to every data point. Finally, you will visualize your results and check whether your distances are correct by assigning the data points to the closest centroid and displaying the results.</p>
+<pre id="b3d5"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">dist2c</span>(<span class="hljs-params">data, centroids</span>):
+  <span class="hljs-comment"># The inputs and the outputs of your function should be as follows:</span>
+  <span class="hljs-comment"># Inputs - data      : numpy array of size N x d</span>
+  <span class="hljs-comment">#          centroids : numpy array of size c x d</span>
+  <span class="hljs-comment"># Output - dist      : numpy array of size c x N</span>
+  <span class="hljs-comment"># N = the number of data points, c = the number of centroids, d = dimension of data</span>
+
+  <span class="hljs-comment">### Insert your solution here ###</span>
+  <span class="hljs-comment"># store shapes of data and centroids arrays for various conditions</span>
+  <span class="hljs-comment"># We know for sure that the number of columns for arrays data and centroids should be same</span>
+
+  <span class="hljs-comment"># Condition 1: data array is m*1, so m 1 dimensional points, and centroids array is n*1</span>
+  <span class="hljs-comment"># however arrays can have added empty dimensions</span>
+  ds, cs = np.shape(data), np.shape(centroids)
+  lds, lcs = <span class="hljs-built_in">len</span>(ds), <span class="hljs-built_in">len</span>(cs)
+
+  <span class="hljs-keyword">if</span> lcs==<span class="hljs-number">1</span> <span class="hljs-keyword">and</span> lds!=<span class="hljs-number">1</span>:
+    cr, cc = cs[<span class="hljs-number">0</span>], <span class="hljs-number">1</span>
+    dr, dc = ds
+  <span class="hljs-keyword">elif</span> lds==<span class="hljs-number">1</span> <span class="hljs-keyword">and</span> lcs!=<span class="hljs-number">1</span>:
+    dr, dc = ds[<span class="hljs-number">0</span>], <span class="hljs-number">1</span>
+    cr, cc = cs
+  <span class="hljs-keyword">elif</span> lcs==<span class="hljs-number">1</span> <span class="hljs-keyword">and</span> lds==<span class="hljs-number">1</span>:
+    cr, cc = cs[<span class="hljs-number">0</span>], <span class="hljs-number">1</span>
+    dr, dc = ds[<span class="hljs-number">0</span>], <span class="hljs-number">1</span>
+  <span class="hljs-keyword">if</span> lcs!=<span class="hljs-number">1</span> <span class="hljs-keyword">and</span> lds!=<span class="hljs-number">1</span>:
+    dr, dc = ds
+    cr, cc = cs
+
+  <span class="hljs-comment"># create the distances matrix</span>
+  dist = np.zeros([dr, cr])
+
+  <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(dr):
+    <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(cr):
+      dist[i, j] = np.linalg.norm(data[i]-centroids[j])
+
+  <span class="hljs-keyword">return</span> dist</code></pre>
+<pre id="73ed"><code class="language-python"><span class="hljs-comment"># this function calculates the closest centroid for every point and returns its index in the centroid array</span>
+<span class="hljs-comment"># Input: Point to centroid Matrix</span>
+<span class="hljs-comment"># Output: Index of the nearest centroid</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title">nearest_centroid</span>(<span class="hljs-params">distmat, axis=<span class="hljs-number">1</span></span>):
+
+    <span class="hljs-comment"># for every point, find which centroid is the closest</span>
+    minvals = np.<span class="hljs-built_in">min</span>(distmat, axis)
+    minvalis = np.argmin(distmat, axis)
+
+    <span class="hljs-keyword">return</span> minvals, minvalis</code></pre>
+<p id="d11d">Now we write a code to draw a 3D scatter plot assigning each datapoint to its closest centroid using two colors. This is purely for visualization purposes.</p>
+<pre id="7d49"><code class="language-scss">def <span class="hljs-built_in">nnplot3D</span>(X, M):
+
+  xr, xc = np.<span class="hljs-built_in">shape</span>(X)
+  mr, mc = np.<span class="hljs-built_in">shape</span>(M)
+  clrs = np.<span class="hljs-built_in">array</span>([<span class="hljs-string">'blue'</span>, <span class="hljs-string">'red'</span>, <span class="hljs-string">'green'</span>, <span class="hljs-string">'violet'</span>, <span class="hljs-string">'yellow'</span>,<span class="hljs-string">'orange'</span>, <span class="hljs-string">'black'</span>])
+  centclrs = [<span class="hljs-string">'yellow'</span>, <span class="hljs-string">'black'</span>]
+
+  # create the distance matrix using pre-written functions
+  distmat = <span class="hljs-built_in">dist2c</span>(X, M)
+  ncentreval, ncentrindex = <span class="hljs-built_in">nearest_centroid</span>(distmat, axis=<span class="hljs-number">1</span>)
+
+  fig = plt.<span class="hljs-built_in">figure</span>()
+  ax = fig.<span class="hljs-built_in">add_subplot</span>(projection=<span class="hljs-string">'3d'</span>)
+
+  for j in <span class="hljs-built_in">range</span>(mr):
+    ax.<span class="hljs-built_in">scatter</span>(*M[j], c=clrs[<span class="hljs-built_in">len</span>(clrs)-j-<span class="hljs-number">1</span>])
+
+  for i in <span class="hljs-built_in">range</span>(xr):
+    ax.<span class="hljs-built_in">scatter</span>(*X[i], c=clrs[i])
+    ax.<span class="hljs-built_in">plot3D</span>(*<span class="hljs-built_in">zip</span>(X[i], M[ncentrindex[i]]), c=centclrs[ncentrindex[i]])
+
+  ax.<span class="hljs-built_in">set_title</span>(<span class="hljs-string">'Nearest Centroids'</span>)
+  ax.<span class="hljs-built_in">set_xlabel</span>(<span class="hljs-string">'X'</span>)
+  ax.<span class="hljs-built_in">set_ylabel</span>(<span class="hljs-string">'Y'</span>)
+  ax.<span class="hljs-built_in">set_zlabel</span>(<span class="hljs-string">'Z'</span>)
+
+<span class="hljs-built_in">nnplot3D</span>(X, M)</code></pre>
+<figure id="efe6"><img alt="" decoding="async" height="421" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*aWqE_Isx6g0CtuBRrLkZGQ.png" width="409"/><figcaption>Nearest Centroids for Visualization</figcaption></figure>
+<p id="c863">The algorithm iterates over centroids and updates the centroids based on the sum of distances of every point allotted to that cluster. The algorithm assigns every point to the nearest centroids in the dataset.</p>
+<h2 id="37c1">K-Means Clustering</h2>
+<p id="a926">We will approach implementing the K-means clustering algorithm step by step. First, we will write a function to generate random centroids for initialization. Then we will write a function to perform k-Means Clustering Afterwards, you will use these functions to cluster the pixels of the provided <em>sharon.jpg</em> image. Finally, you will display the results. Write a function <strong>random_centroids</strong>, which takes a dataset and an integer value k (= number of centroids) as inputs, and generates k number of <em>centroids</em> which are randomly sampled from the dataset.</p>
+<pre id="4849"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">random_centroids</span>(<span class="hljs-params">data, k</span>):
+    <span class="hljs-comment"># The inputs and the outputs of your function should be as follows:</span>
+    <span class="hljs-comment"># Inputs - data     : numpy array (N x d)</span>
+    <span class="hljs-comment">#        - k        : an integer value</span>
+    <span class="hljs-comment"># Output - centroids: numpy array (k x d)</span>
+    <span class="hljs-comment"># N = number of data points, d = dimension of data, k = number of centroids</span>
+
+    <span class="hljs-comment">### Insert your solution here ###</span>
+
+    <span class="hljs-comment"># first generate k random indices (these will be used to pick the random centroids)</span>
+    N, d = np.shape(data)
+
+    <span class="hljs-comment"># create centroids array to store points</span>
+    centroids = np.zeros([k, d])
+    random_index = np.random.choice(N, k, replace=<span class="hljs-literal">False</span>)
+
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(k):
+      centroids[i] = data[random_index[i]]
+
+    <span class="hljs-keyword">return</span> centroids</code></pre>
+<p id="c2aa">Lets write some more helper functions</p>
+<pre id="8595"><code class="language-python"><span class="hljs-comment"># this function finds the data points which are associated with a particular cluster</span>
+<span class="hljs-comment"># input:</span>
+<span class="hljs-comment">#1 ncia = array containing the index of the closest centroid for every point in data</span>
+<span class="hljs-comment">#2 k = number of centroids</span>
+
+<span class="hljs-comment"># output:</span>
+<span class="hljs-comment">#1 array containing indices of data points closest to a particular centroid</span>
+<span class="hljs-comment">#2 each element is itself an array</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title">find_datapts</span>(<span class="hljs-params">ncia, k</span>):
+
+  <span class="hljs-comment"># make a local copy of ncia</span>
+  ncia2 = copy.deepcopy(ncia)
+
+  <span class="hljs-comment"># create a list to store indexes of data points pertaining to each centroid</span>
+  datapts = []
+
+  <span class="hljs-comment"># parse the range of possible cluster IDs</span>
+  <span class="hljs-keyword">for</span> cluster_id <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(k):
+
+    <span class="hljs-comment"># create a buffer list for this particular cluster ID</span>
+    buffer = []
+
+    <span class="hljs-comment"># now check every element of ncia</span>
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-built_in">len</span>(ncia2)):
+
+      <span class="hljs-keyword">if</span> ncia2[i]==cluster_id:
+        buffer.append(i)
+
+    <span class="hljs-comment"># entire ncia2 parsed for cluster_id, now append buffer to global list</span>
+    datapts.append(buffer)
+    buffer = []
+
+  <span class="hljs-keyword">return</span> datapts</code></pre>
+<pre id="2166"><code class="language-python"><span class="hljs-comment"># this function computes the loss in teh Kmeans clusterting method</span>
+<span class="hljs-comment"># Input</span>
+<span class="hljs-comment">#1 centroids: the co-ordinates of the centroids, k * d</span>
+<span class="hljs-comment">#2 cluster data: array containing the set of indices of data points close to a particular centroid</span>
+
+<span class="hljs-comment"># Output</span>
+<span class="hljs-comment">#1 'loss' array: array of sum of squared distances from every data point to its associated centroid</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title">kmeansloss</span>(<span class="hljs-params">data, cluster_data, centroids</span>):
+
+  N, d = np.shape(data)
+  k, d = np.shape(centroids)
+
+  <span class="hljs-comment"># create the losses array, measuring equal to number of centroids</span>
+  loss = np.zeros(k)
+
+  <span class="hljs-comment"># parse over each centroid</span>
+  <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(k):
+
+    <span class="hljs-comment"># collect all the associated data points indices</span>
+    indices = cluster_data[i]
+
+    <span class="hljs-comment"># parse over each data point and add to the loss function</span>
+    <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> indices:
+      loss[i] += np.linalg.norm(data[j] - centroids[i])**<span class="hljs-number">2</span>
+
+  <span class="hljs-keyword">return</span> loss</code></pre>
+<pre id="6972"><code class="language-python"><span class="hljs-comment"># this function calculates a mean of data points, each having d dimensions, given their indices and source array</span>
+<span class="hljs-keyword">def</span> <span class="hljs-title">datamean</span>(<span class="hljs-params">arr, indices</span>):
+    <span class="hljs-keyword">return</span> np.mean(arr[indices], axis=<span class="hljs-number">0</span>)</code></pre>
+<pre id="1874"><code class="language-r">def mykMeans<span class="hljs-punctuation">(</span>data<span class="hljs-punctuation">,</span> centroids<span class="hljs-punctuation">,</span> <span class="hljs-built_in">T</span><span class="hljs-punctuation">,</span> og_imshape<span class="hljs-punctuation">)</span><span class="hljs-operator">:</span>
+    <span class="hljs-comment"># The inputs and the outputs of your function should be as follows:</span>
+    <span class="hljs-comment"># Inputs  - data        : numpy array (N x d)</span>
+    <span class="hljs-comment">#         - centroids   : numpy array (k x d)</span>
+    <span class="hljs-comment">#         - T           : integer</span>
+    <span class="hljs-comment">#         - og_imshape  : numpy array (a x b x 3)</span>
+    <span class="hljs-comment"># Outputs - cluster_idx : numpy array (N,)</span>
+    <span class="hljs-comment">#         - centroids   : numpy array (k x d)</span>
+    <span class="hljs-comment">#         - losses      : list (T)</span>
+    <span class="hljs-comment"># N = number of data points, d = dimension of data, k = number of centroids, T = number of iterations</span>
+    <span class="hljs-comment"># a = height of the original image, b = width of the original image</span>
+
+    <span class="hljs-comment">### Insert your solution here ###</span>
+
+    N<span class="hljs-punctuation">,</span> d <span class="hljs-operator">=</span> data.shape
+    k<span class="hljs-punctuation">,</span> d <span class="hljs-operator">=</span> centroids.shape
+    kmloss <span class="hljs-operator">=</span> np.zeros<span class="hljs-punctuation">(</span><span class="hljs-punctuation">[</span><span class="hljs-built_in">T</span><span class="hljs-punctuation">,</span> k<span class="hljs-punctuation">]</span><span class="hljs-punctuation">)</span>
+    store_centroids <span class="hljs-operator">=</span> np.zeros<span class="hljs-punctuation">(</span><span class="hljs-punctuation">[</span><span class="hljs-built_in">T</span><span class="hljs-punctuation">,</span> k<span class="hljs-punctuation">,</span> d<span class="hljs-punctuation">]</span><span class="hljs-punctuation">)</span>
+    <span class="hljs-comment"># Here's the process we follow:</span>
+
+    <span class="hljs-comment">#7 repeat for T iterations</span>
+
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span><span class="hljs-punctuation">(</span><span class="hljs-built_in">T</span><span class="hljs-punctuation">)</span><span class="hljs-operator">:</span>
+&#32;&#32;&#32;&#32;&#32;&#32;
+      <span class="hljs-comment">#1 Create the point-centroid distance matrix</span>
+      distmat <span class="hljs-operator">=</span> dist2c<span class="hljs-punctuation">(</span>data<span class="hljs-punctuation">,</span> centroids<span class="hljs-punctuation">)</span> <span class="hljs-comment"># self.distmat</span>
+
+      <span class="hljs-comment">#2 For every point, find the closest centroid</span>
+      <span class="hljs-comment">#3 Assign the point with that particular centroid cluster index</span>
+      cluster_val<span class="hljs-punctuation">,</span> cluster_idx <span class="hljs-operator">=</span> nearest_centroid<span class="hljs-punctuation">(</span>distmat<span class="hljs-punctuation">,</span> axis<span class="hljs-operator">=</span><span class="hljs-number">1</span><span class="hljs-punctuation">)</span> <span class="hljs-comment"># self.cluster_data</span>
+
+      <span class="hljs-comment">#4 For every centroid, find all the data points which belong to its cluster</span>
+      cluster_data <span class="hljs-operator">=</span> find_datapts<span class="hljs-punctuation">(</span>cluster_idx<span class="hljs-punctuation">,</span> k<span class="hljs-punctuation">)</span> <span class="hljs-comment"># cluster_idx = self.cluster_idx, cluster_data = self.datapts</span>
+
+      <span class="hljs-comment">#5 Take average of the data points</span>
+      <span class="hljs-comment">## create array to store the average, now we have k clusters, hence there will be k averages</span>
+      averages <span class="hljs-operator">=</span> np.zeros<span class="hljs-punctuation">(</span><span class="hljs-punctuation">[</span>k<span class="hljs-punctuation">,</span> d<span class="hljs-punctuation">]</span><span class="hljs-punctuation">)</span>
+      <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span><span class="hljs-punctuation">(</span>k<span class="hljs-punctuation">)</span><span class="hljs-operator">:</span>
+        averages<span class="hljs-punctuation">[</span>j<span class="hljs-punctuation">]</span> <span class="hljs-operator">=</span> np.mean<span class="hljs-punctuation">(</span>data<span class="hljs-punctuation">[</span>cluster_data<span class="hljs-punctuation">[</span>j<span class="hljs-punctuation">]</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span> axis<span class="hljs-operator">=</span><span class="hljs-number">0</span><span class="hljs-punctuation">)</span>
+
+      store_centroids<span class="hljs-punctuation">[</span>i<span class="hljs-punctuation">]</span> <span class="hljs-operator">=</span> averages
+
+      <span class="hljs-comment">#6 update the centroid with the new average</span>
+      centroids <span class="hljs-operator">=</span> averages
+
+      <span class="hljs-comment"># calculate kMeans_loss for every iteration</span>
+      kmloss<span class="hljs-punctuation">[</span>i<span class="hljs-punctuation">]</span> <span class="hljs-operator">=</span> kmeansloss<span class="hljs-punctuation">(</span>data<span class="hljs-punctuation">,</span> cluster_data<span class="hljs-punctuation">,</span> centroids<span class="hljs-punctuation">)</span>
+
+    <span class="hljs-built_in">return</span> cluster_idx<span class="hljs-punctuation">,</span> centroids<span class="hljs-punctuation">,</span> kmloss<span class="hljs-punctuation">,</span> store_centroids</code></pre>
+<p id="2139">Now, load the image you want to cluster:</p>
+<pre id="82fb"><code class="language-swift">### <span class="hljs-type">Insert</span> your solution here ###
+
+# <span class="hljs-type">Load</span> and display the colour (<span class="hljs-operator">!</span>) image
+img <span class="hljs-operator">=</span> cv2.cvtColor(cv2.imread(<span class="hljs-string">"D:<span class="hljs-subst">\\</span>Career<span class="hljs-subst">\\</span>Interviews<span class="hljs-subst">\\</span>Sensor Fusion &amp; KF<span class="hljs-subst">\\</span>Robotics-In-Python-Sensing-Perception-Planning-Control<span class="hljs-subst">\\</span>Architecture_2p0<span class="hljs-subst">\\</span>Computer Vision<span class="hljs-subst">\\</span>images<span class="hljs-subst">\\</span>emma_stonee.jpg"</span>), cv2.<span class="hljs-type">COLOR_BGR2RGB</span>)
+plt.imshow(img);</code></pre>
+<p id="9af8">Lets now generate random centroids, and then, use your <strong>mykMeans</strong> function to cluster the pixels of the <em>sharon.jpg</em> image by running it for 20 iterations (T=20).</p>
+<pre id="b1fd"><code class="language-makefile"><span class="hljs-comment"># Define a fixed random seed for repeatability</span>
+np.random.seed(17)
+
+<span class="hljs-comment">### Insert your solution here ###</span>
+<span class="hljs-comment"># Initialize centroids, perform k-means for 20 iterations and visualise the clustered colour image</span>
+<span class="hljs-comment"># before that, first reshape the image</span>
+
+<span class="hljs-comment"># Reshaping the image into a 2D array of pixels and 3 color values (RGB)</span>
+img2d = img.reshape((-1,3))
+
+<span class="hljs-comment"># Convert to float type</span>
+img2d = np.float32(img2d)
+
+sharon_centroids = random_centroids(img2d, 4)
+
+sharon_clusterIDs, sharon_centroids, sharon_losses, store_centroids = mykMeans(img2d, sharon_centroids, 20, np.shape(img))</code></pre>
+<pre id="84e4"><code class="language-makefile">sharon_centroidsxy = random_centroids(img2d, 2)
+sharon_centroidsab = random_centroids(img2d, 3)
+
+sharon_clusterIDsxy, sharon_centroidsxy, sharon_lossesxy, store_centroidsxy = mykMeans(img2d, sharon_centroidsxy, 20, np.shape(img))
+sharon_clusterIDsab, sharon_centroidsab, sharon_lossesab, store_centroidsab = mykMeans(img2d, sharon_centroidsab, 20, np.shape(img))
+
+sample = np.random.choice(np.arange(img2d.shape[0]), size=500, replace=False)
+visualize(img2d, sharon_clusterIDs, sharon_centroids, sample, np.shape(img))
+visualize(img2d, sharon_clusterIDsxy, sharon_centroidsxy, sample, np.shape(img))
+visualize(img2d, sharon_clusterIDsab, sharon_centroidsab, sample, np.shape(img))</code></pre>
+<ol><li id="36b4">We used the kmeans clustering operation on the image with different number of clusters 2, 3, 4.</li><li id="dfd8">The k means algorithm creates the initial centroids with a random process. Hence the solutions/clusters are very sensitive to the initial seed. Different random initializations can lead to different centroids, however with sufficient iterations the solutions eventually converge to the same point.</li><li id="7f31">It takes longer to process when the number of clusters is higher.</li><li id="1acf">When k is a small value, the solution converges quickly since there are only a few clusters to separate. Hence the number of iterations can be kept low for obtaining a reasonable accuracy.</li><li id="2b6e">However, convergence is much more difficult when the number of centroids/clusters is high.</li><li id="0189">Furthermore, a very low number of k leads to the problem of underfitting. In this case, all the image clusters are not well-resolved.</li><li id="eb05">In case of high, the problem of overfitting happens, where there are too many clusters and too few data points per cluster.</li></ol>
+<p id="7cc8">Now, visualize how the centroids are updated during k-Means Clustering. For that, you should write a code to plot the data points along with the centroids and display both the plot and the clustered image side-by-side. Then, use that function inside your k-Means Clustering implementation to observe how the centroids move with each iteration.</p>
+<p id="58e8">Write your own function <strong>visualize</strong> which takes the dataset, cluster indices, centroids and sample indices, and generates a figure of two subplots:</p>
+<ol><li id="bb59">A 3D scatter plot of the datapoints and centroids.</li><li id="43ad">A display of the clustered image</li></ol>
+<p id="c6aa">For the 3D scatter plot, the colour of each data point should reflect the colour of the closest centroid (i.e. the centroid which it is assigned to). As it is computationally expensive to plot all the data points at each iteration, you may only draw 250 randomly selected data points (to speed things up).</p>
+<pre id="41a0"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">visualize</span>(<span class="hljs-params">data, cluster_idx, centroids, sample_idx, og_imshape</span>):
+    <span class="hljs-comment"># The inputs and the outputs of your function should be as follows:</span>
+    <span class="hljs-comment"># Inputs  - data        : numpy array (N x d)</span>
+    <span class="hljs-comment">#         - cluster_idx : numpy array (N,)</span>
+    <span class="hljs-comment">#         - centroids   : numpy array (k x d)</span>
+    <span class="hljs-comment">#         - sample_idx  : numpy array (250,)</span>
+    <span class="hljs-comment">#         - og_imshape  : numpy array (a x b x 3)</span>
+    <span class="hljs-comment"># Outputs - figure      : subplot (1, 2)</span>
+    <span class="hljs-comment"># N = number of data points, d = dimension of data, k = number of centroids</span>
+    <span class="hljs-comment"># a = height of the image    b = width of the image</span>
+
+    k, d = np.shape(centroids)
+
+    <span class="hljs-comment">### Insert your solution here ###</span>
+    <span class="hljs-comment"># first create a figure and set projection axes as 3D</span>
+    fig = plt.figure(figsize=(<span class="hljs-number">20</span>, <span class="hljs-number">10</span>))
+    ax1 = fig.add_subplot(<span class="hljs-number">121</span>, projection=<span class="hljs-string">'3d'</span>)
+    ax2 = fig.add_subplot(<span class="hljs-number">122</span>)
+
+    <span class="hljs-comment"># create the colors array as per the number of centroids</span>
+    <span class="hljs-comment">#colors = plt.cm.get_cmap('tab20', k)</span>
+    <span class="hljs-comment">#cmap = ListedColormap([colors(i) for i in range(k)])</span>
+    cmap = plt.cm.get_cmap(<span class="hljs-string">'tab10'</span>, k);
+
+    <span class="hljs-comment"># create the sample from 'data' and sample_idx</span>
+    sample = data[sample_idx]
+    cluster_idsample = cluster_idx[sample_idx]
+
+    <span class="hljs-comment"># Create 3D scatter plot with corresponding colours as first sub-plot</span>
+    scatter_plot = ax1.scatter(sample[:, <span class="hljs-number">0</span>], sample[:, <span class="hljs-number">1</span>], sample[:, <span class="hljs-number">2</span>], c=cluster_idsample, cmap=cmap)
+    centroids_plot = ax1.scatter(centroids[:, <span class="hljs-number">0</span>], centroids[:, <span class="hljs-number">1</span>], centroids[:, <span class="hljs-number">2</span>], s=<span class="hljs-number">400</span>, c=<span class="hljs-string">'black'</span>, marker=<span class="hljs-string">'x'</span>)
+    legend1 = ax1.legend(*scatter_plot.legend_elements(), loc=<span class="hljs-string">"upper right"</span>, title=<span class="hljs-string">"Cluster ID"</span>)
+    legend2 = ax1.legend([centroids_plot], [<span class="hljs-string">'Centroids'</span>], loc=<span class="hljs-string">"upper left"</span>, title=<span class="hljs-string">"Markers"</span>)
+    ax1.set_title(<span class="hljs-string">'Scatter Plot of Clusters and Data Points'</span>, size=<span class="hljs-number">20</span>)
+    ax1.add_artist(legend1)
+    ax1.set_xlabel(<span class="hljs-string">'X'</span>, size=<span class="hljs-number">20</span>)
+    ax1.set_ylabel(<span class="hljs-string">'Y'</span>, size=<span class="hljs-number">20</span>)
+    ax1.set_zlabel(<span class="hljs-string">'Z'</span>, size=<span class="hljs-number">20</span>)
+
+    <span class="hljs-comment"># Create visualization of the clustered image as second sub-plot</span>
+
+    <span class="hljs-comment"># the array 'cluster_idx' is sufficient for plotting the clustered image</span>
+    <span class="hljs-comment">## reshape the cluster_idx into the original image shape</span>
+    clustered_image = cluster_idx.reshape(og_imshape[:<span class="hljs-number">2</span>])
+
+    <span class="hljs-comment">## plot</span>
+    ax2.imshow(clustered_image, cmap=cmap)
+    ax2.set_title(<span class="hljs-string">'Clustered Image'</span>, size=<span class="hljs-number">20</span>)</code></pre>
+<pre id="33aa"><code class="language-python">sample = np.random.choice(np.arange(img2d.shape[<span class="hljs-number">0</span>]), size=<span class="hljs-number">250</span>, replace=<span class="hljs-literal">False</span>)
+visualize(img2d, sharon_clusterIDs, sharon_centroids, sample, np.shape(img))</code></pre>
+<p id="f462">Now modify your <strong>mykMeans</strong> function and create a new <strong>myKMeans_visualize</strong> function by adding the <strong>visualize</strong> function that you wrote above in order to visualize the results at every iteration.</p>
+<pre id="86ec"><code class="language-r">def mykMeans_visualize<span class="hljs-punctuation">(</span>data<span class="hljs-punctuation">,</span> centroids<span class="hljs-punctuation">,</span> <span class="hljs-built_in">T</span><span class="hljs-punctuation">,</span> og_imshape<span class="hljs-punctuation">)</span><span class="hljs-operator">:</span>
+    <span class="hljs-comment"># The inputs and the outputs of your function should be as follows:</span>
+    <span class="hljs-comment"># Inputs  - data        : numpy array (N x d)</span>
+    <span class="hljs-comment">#         - centroids   : numpy array (k x d)</span>
+    <span class="hljs-comment">#         - T           : integer</span>
+    <span class="hljs-comment">#         - og_imshape  : numpy array (a x b x 3)</span>
+    <span class="hljs-comment"># N = number of data points, d = dimension of data, k = number of centroids, T = number of iterations</span>
+    <span class="hljs-comment"># a = height of the original image, b = width of the original image</span>
+
+    <span class="hljs-comment">### Insert your solution here ###</span>
+    N<span class="hljs-punctuation">,</span> d <span class="hljs-operator">=</span> data.shape
+    k<span class="hljs-punctuation">,</span> d <span class="hljs-operator">=</span> centroids.shape
+    kmloss <span class="hljs-operator">=</span> np.zeros<span class="hljs-punctuation">(</span><span class="hljs-punctuation">[</span><span class="hljs-built_in">T</span><span class="hljs-punctuation">,</span> k<span class="hljs-punctuation">]</span><span class="hljs-punctuation">)</span>
+    store_centroids <span class="hljs-operator">=</span> np.zeros<span class="hljs-punctuation">(</span><span class="hljs-punctuation">[</span><span class="hljs-built_in">T</span><span class="hljs-punctuation">,</span> k<span class="hljs-punctuation">,</span> d<span class="hljs-punctuation">]</span><span class="hljs-punctuation">)</span>
+    <span class="hljs-comment"># Here's the process we follow:</span>
+
+    <span class="hljs-comment">#7 repeat for T iterations</span>
+
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span><span class="hljs-punctuation">(</span><span class="hljs-built_in">T</span><span class="hljs-punctuation">)</span><span class="hljs-operator">:</span>
+      <span class="hljs-comment">#1 Create the point-centroid distance matrix</span>
+      distmat <span class="hljs-operator">=</span> dist2c<span class="hljs-punctuation">(</span>data<span class="hljs-punctuation">,</span> centroids<span class="hljs-punctuation">)</span>
+
+      <span class="hljs-comment">#2 For every point, find the closest centroid</span>
+      <span class="hljs-comment">#3 Assign the point with that particular centroid cluster index</span>
+      cluster_val<span class="hljs-punctuation">,</span> cluster_idx <span class="hljs-operator">=</span> nearest_centroid<span class="hljs-punctuation">(</span>distmat<span class="hljs-punctuation">,</span> axis<span class="hljs-operator">=</span><span class="hljs-number">1</span><span class="hljs-punctuation">)</span>
+
+      <span class="hljs-comment">#4 For every centroid, find all the data points which belong to its cluster</span>
+      cluster_data <span class="hljs-operator">=</span> find_datapts<span class="hljs-punctuation">(</span>cluster_idx<span class="hljs-punctuation">,</span> k<span class="hljs-punctuation">)</span>
+
+      <span class="hljs-comment">#5 Take average of the data points</span>
+      <span class="hljs-comment">## create array to store the average, now we have k clusters, hence there will be k averages</span>
+      averages <span class="hljs-operator">=</span> np.zeros<span class="hljs-punctuation">(</span><span class="hljs-punctuation">[</span>k<span class="hljs-punctuation">,</span> d<span class="hljs-punctuation">]</span><span class="hljs-punctuation">)</span>
+      <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span><span class="hljs-punctuation">(</span>k<span class="hljs-punctuation">)</span><span class="hljs-operator">:</span>
+        averages<span class="hljs-punctuation">[</span>j<span class="hljs-punctuation">]</span> <span class="hljs-operator">=</span> np.mean<span class="hljs-punctuation">(</span>data<span class="hljs-punctuation">[</span>cluster_data<span class="hljs-punctuation">[</span>j<span class="hljs-punctuation">]</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span> axis<span class="hljs-operator">=</span><span class="hljs-number">0</span><span class="hljs-punctuation">)</span>
+
+      store_centroids<span class="hljs-punctuation">[</span>i<span class="hljs-punctuation">]</span> <span class="hljs-operator">=</span> averages
+
+      <span class="hljs-comment">#6 update the centroid with the new average</span>
+      centroids <span class="hljs-operator">=</span> averages
+
+      <span class="hljs-comment">#7 visualize the results</span>
+      <span class="hljs-comment"># create a random sample</span>
+      sample <span class="hljs-operator">=</span> np.random.choice<span class="hljs-punctuation">(</span>np.arange<span class="hljs-punctuation">(</span>data.shape<span class="hljs-punctuation">[</span><span class="hljs-number">0</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">)</span><span class="hljs-punctuation">,</span> size<span class="hljs-operator">=</span><span class="hljs-number">250</span><span class="hljs-punctuation">,</span> replace<span class="hljs-operator">=</span>False<span class="hljs-punctuation">)</span>
+      visualize<span class="hljs-punctuation">(</span>data<span class="hljs-punctuation">,</span> cluster_idx<span class="hljs-punctuation">,</span> centroids<span class="hljs-punctuation">,</span> sample<span class="hljs-punctuation">,</span> og_imshape<span class="hljs-punctuation">)</span>
+
+      time.sleep<span class="hljs-punctuation">(</span><span class="hljs-number">2</span><span class="hljs-punctuation">)</span>
+
+      <span class="hljs-comment"># calculate kMeans_loss for every iteration</span>
+      kmloss<span class="hljs-punctuation">[</span>i<span class="hljs-punctuation">]</span> <span class="hljs-operator">=</span> kmeansloss<span class="hljs-punctuation">(</span>data<span class="hljs-punctuation">,</span> cluster_data<span class="hljs-punctuation">,</span> centroids<span class="hljs-punctuation">)</span>
+
+    <span class="hljs-built_in">return</span> cluster_idx<span class="hljs-punctuation">,</span> centroids<span class="hljs-punctuation">,</span> kmloss<span class="hljs-punctuation">,</span> store_centroids</code></pre>
+<pre id="cb42"><code class="language-makefile"><span class="hljs-comment"># Specify a random seed (will determine the random initialisation)</span>
+np.random.seed(17)
+
+<span class="hljs-comment"># Initialise your centroids and run your k-Means visualization function</span>
+<span class="hljs-comment"># Initialize centroids, perform k-means for 20 iterations and visualise the clustered colour image</span>
+<span class="hljs-comment"># before that, first reshape the image</span>
+
+<span class="hljs-comment"># Reshaping the image into a 2D array of pixels and 3 color values (RGB)</span>
+img2d = img.reshape((-1,3))
+
+<span class="hljs-comment"># Convert to float type</span>
+img2d = np.float32(img2d)
+
+sharon_centroids = random_centroids(img2d, 4)
+
+sharon_clusterIDs2, sharon_centroids2, sharon_losses2, store_centroids2 = mykMeans_visualize(img2d, sharon_centroids, 20, np.shape(img))</code></pre>
+<h3 id="a26f">Observe how the centroids move with each iteration. Did you see any pattern in the movement of each centroid? Report and discuss your observations!</h3>
+<ol><li id="f04c">In general, the initial centroids are initialized randomly.</li><li id="9808">The centroids move in each iteration as the algorithm assigns the data points to that centroid and computes the new centroids.</li><li id="3091">The movement will in general depend on the initial position of centroids, the data and the number of iterations.</li><li id="725f">Overall, the centroids, in subsequent iterations, the centroids move towards the geometric center of the cluster. If the clusters are very close by to each other, then the centroids may move a lot, as the algorithm tends to separate out the clusters in the best possible way.</li><li id="e43f">However if the clusters are already well separated, then the centroids don’t move a lot in subsequent iterations.</li></ol>
+<h2 id="5835">Tasks 3: k-Means++ Initialization</h2>
+<p id="ed46">In this task, you will implement the k-Means++ initialization of the k-Means Clustering algorithm. First, you will write a function to generate centroids for the initialization using the k-Means++ initialization procedure (You may want to follow the steps on the lab instructions sheet, and read up on the method using the provided reference).</p>
+<p id="0f40">Then you will use the generated initial centroids together with your previous k-Means Clustering implementation to cluster the pixels of the <em>sharon.jpg</em> image. Finally, you will display the results.</p>
+<p id="26be">Lets write a function <strong>kmeanspp_centroids</strong>, which takes a dataset and an integer value k (= number of centroids) as inputs, and generates k centroids following the k-Means++ initilization procedure. You might want to re-use your <strong>dist2c</strong> function here.</p>
+<pre id="1f3e"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">kmeanspp_centroids</span>(<span class="hljs-params">data,k</span>):
+    <span class="hljs-comment"># The inputs and the outputs of your function should be as follows:</span>
+    <span class="hljs-comment"># Inputs - data     : numpy array (N x d)</span>
+    <span class="hljs-comment">#        - k        : an integer value</span>
+    <span class="hljs-comment"># Output - centroids: numpy array (k x d)</span>
+    <span class="hljs-comment"># N = number of data points, d = dimension of data, k = number of centroids</span>
+
+    <span class="hljs-comment">### Insert your solution here ###</span>
+
+    N, d = np.shape(data)
+
+    <span class="hljs-comment">#Step 1: Generate the first centroid</span>
+    c1 = data[np.random.choice(np.arange(N))]
+    <span class="hljs-built_in">print</span>(c1)
+
+    <span class="hljs-comment">## Step 1.1 Find the index of c1 in data</span>
+    c1index = np.where((data == c1).<span class="hljs-built_in">all</span>(axis=<span class="hljs-number">1</span>))[<span class="hljs-number">0</span>][<span class="hljs-number">0</span>]
+
+    <span class="hljs-comment"># Step 2: Create an array to store the centroids so far, and store the first centroid</span>
+    centroids = np.zeros([k, d])
+    centroids[<span class="hljs-number">0</span>] = c1
+
+    <span class="hljs-comment"># Step 3:Compute the squared distance between c1 and every other data point</span>
+    distances = dist2c(data, c1)
+    sqdistances = distances**<span class="hljs-number">2</span>
+
+    <span class="hljs-comment"># Step 4: Now create the loop according to the number of centroids required</span>
+    <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-number">1</span>, k):
+
+      <span class="hljs-comment"># Step 5: Minimum value of squared distances from each of the centroid</span>
+      minvals, minvalsindex = nearest_centroid(sqdistances)
+      minvalssum = np.<span class="hljs-built_in">sum</span>(minvals)
+
+      <span class="hljs-comment"># Step 6: Compute the probability values</span>
+      probability = minvals/minvalssum
+
+      <span class="hljs-comment"># Step 7: Choose a new centroid and store it based on probability distribution</span>
+      centroids[i] = data[np.random.choice(np.arange(N), p=probability)]
+
+      <span class="hljs-comment"># Step 8: Update the distance matrix</span>
+      distances = dist2c(data, centroids[:i+<span class="hljs-number">1</span>])
+      sqdistances = distances**<span class="hljs-number">2</span>
+
+    <span class="hljs-keyword">return</span> centroids</code></pre>
+<pre id="fa9f"><code class="language-bash"><span class="hljs-comment"># We first specify our random seed here</span>
+np.random.seed(17)
+
+<span class="hljs-comment">### Insert your solution here ###</span>
+
+<span class="hljs-comment"># Initialise the centroids with the kmeans++ method, and run the clustering</span>
+kppcentroids = kmeanspp_centroids(img2d, 4)
+
+<span class="hljs-comment"># Display your results (image)</span>
+<span class="hljs-built_in">print</span>(kppcentroids)
+
+sharon_clusterIDs3, sharon_centroids3, sharon_losses3, store_centroids3 = mykMeans_visualize(img2d, kppcentroids, 20, np.shape(img))</code></pre>
+<h3 id="34a4">Were you able to obtain the same results (the same clustered sharon image) as you did with the random initialization, or do they differ significantly? Were you able to obtain the results faster than with the random initialization? Report your findings, and explain why you think this happens!</h3>
+<ol><li id="2749">Yes, I could obtain the same results as compared to the randomly initialized Kmeans</li><li id="369d">In terms of time, both of them took similar timing, since they both same amount of iterations, and in general other than initialization the overall algorithm in both these variants is pretty much similar.</li><li id="184c">Coming to overall explanation of the same, in random initialization, the centroids are initialized randomly and hence are not necessarily optimal. This can lead to slower convergence and hence might require more iterations and as a consequence more computation time for the same.</li><li id="478f">However, with the K++ means initialization, centroids are chosen such that they are well separated and hence can easily be separated into different clusters.</li><li id="9f48">Since the algorithm selects centroids probabilistically, the probability that the n+1th centroid will be places near the nth centroid is very low, which ensures that the initial centroids ensemble is very well separated.</li><li id="10af">Hence in general the K++ Means might perform better than the general Kmeans in terms of convergence and the solution quality.</li></ol>
+<p id="fec9">Now, lets plot the loss of the two k-Means Clustering methods over the number of iterations. You may want plot the loss curves of the two methods in the same plot for convenience of comparison, and make sure to add an appropriate legend.</p>
+<pre id="8e1a"><code class="language-scss">def <span class="hljs-built_in">plot_loss</span>(lossmatarr, labels):
+
+  # number of loss matrices
+  n = <span class="hljs-built_in">len</span>(lossmatarr)
+
+  fig, axs = plt.<span class="hljs-built_in">subplots</span>(figsize=(n*<span class="hljs-number">7</span>, <span class="hljs-number">7</span>), nrows=<span class="hljs-built_in">int</span>((n+<span class="hljs-number">1</span>)/<span class="hljs-number">2</span>), ncols=<span class="hljs-number">2</span>)
+  r, c = <span class="hljs-number">0</span>, <span class="hljs-number">0</span>
+
+  for i in <span class="hljs-built_in">range</span>(n):
+
+    # number of iterations and centroids of each matrix
+    T, k = np.<span class="hljs-built_in">shape</span>(lossmatarr[i])
+
+    # Now, the sum of each row indicates the total loss of all centroids at each iteration
+    lossplotline = np.<span class="hljs-built_in">sum</span>(lossmatarr[i], axis=<span class="hljs-number">1</span>)
+    axs[i].<span class="hljs-built_in">set_xlabel</span>(<span class="hljs-string">'Iterations'</span>, size=<span class="hljs-number">15</span>)
+    axs[i].<span class="hljs-built_in">set_ylabel</span>(<span class="hljs-string">'Loss Magnitude'</span>, size=<span class="hljs-number">15</span>)
+    axs[i].<span class="hljs-built_in">set_title</span>(<span class="hljs-string">'Loss Plot %s'</span>%labels[i])
+    axs[i].<span class="hljs-built_in">plot</span>(np.<span class="hljs-built_in">arange</span>(<span class="hljs-number">1</span>, T+<span class="hljs-number">1</span>),lossplotline, label=<span class="hljs-string">'Loss %s'</span>%labels[i])
+    axs[i].<span class="hljs-built_in">grid</span>(<span class="hljs-number">1</span>)
+    axs[i].<span class="hljs-built_in">legend</span>()</code></pre>
+<pre id="c628"><code class="language-php"><span class="hljs-comment">### Insert your solution here ###</span>
+
+<span class="hljs-comment"># Display your losses for the random initialization vs. the kmeans++ initialization</span>
+<span class="hljs-title">plot_loss</span>(np.<span class="hljs-keyword">array</span>([sharon_losses2, sharon_losses3]), labels=[<span class="hljs-string">'Kmeans'</span>, <span class="hljs-string">'KMeans++'</span>])</code></pre>
+<p id="cefd">This is the final step in the K-Means clustering algorithm process which we have purely performed in <strong>numpy</strong>, writing each function in detail without utilizing pre-made functions. Hope this was a useful tutorial, and you learned a lot!</p>
+<p id="1383"><strong>Well that’s all for this time! Make sure you hit the clap 👏 icon, and follow me for more exciting stories on computer vision, control systems and more!</strong></p>

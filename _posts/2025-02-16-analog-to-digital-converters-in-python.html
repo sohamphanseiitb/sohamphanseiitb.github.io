@@ -1,0 +1,96 @@
+---
+title: 'ADC: 4 steps to Analog-to-Digital converters in Python!'
+topic: Control Systems
+summary: A step-by-step implementation of analog-to-digital conversion in Python, covering how a continuous signal
+  is represented by discrete numerical samples.
+excerpt: A step-by-step implementation of analog-to-digital conversion in Python, covering how a continuous signal
+  is represented by discrete numerical samples.
+reading_time: 4
+medium_url: https://medium.com/@soham.phanse/adc-4-steps-to-analog-to-digital-converters-in-python-7a271ca3b19c
+medium_id: 7a271ca3b19c
+render_with_liquid: false
+permalink: /posts/analog-to-digital-converters-in-python/
+---
+
+<p id="71d4">Hey there! In this article we will look at how we can implement an analog to digital conversion logic in Python in 5 simple steps! Nowadays, devices around us are getting smarter, more connected and more aware of their surroundings than ever before. In many systems, the embedded processor must interface to the non-digital, analog world. Hence, analog to digital conversion becomes all the more important, lets get on to it! We will also see how information loss occurs in succh conversions especially when n has small values.</p>
+<figure id="911c"><img alt="" decoding="async" height="300" loading="lazy" src="/assets/posts/6c86ac10afa23172.jpg" width="600"/><figcaption>Credits: <a href="https://ecstudiosystems.com/discover/textbooks/basic-electronics/ad-and-da-converters/successive-approximation-adc/">https://ecstudiosystems.com/discover/textbooks/basic-electronics/ad-and-da-converters/successive-approximation-adc/</a></figcaption></figure>
+<h3 id="d54b">Step 1: Implement the Logic as a Python class</h3>
+<p id="c861">The logic is really simple. Lets say you have a n-bit ADC, then you consider an n-bit binary array, and initialize it to zero. Then start from the most significant bit, and set it to 1. Convert the binary value to its analog counterpart, and check with the reference voltage. If the computed voltage is greater then the reset the bit to zero again. If not, keep the bit as it is and go ahead to the next lower bit. Lets see how we can implement the logic in a Python class.</p>
+<p id="b0ab">Before we start we import some libraries in Python which can be handy later:</p>
+<pre id="d0ef"><code class="language-javascript"><span class="hljs-keyword">import</span> numpy <span class="hljs-keyword">as</span> np
+<span class="hljs-keyword">import</span> matplotlib.<span class="hljs-property">pyplot</span> <span class="hljs-keyword">as</span> plt</code></pre>
+<p id="d733">Then we implement the class, and it has to be initialized with the value of n and the reference voltage. The n_bits in the code point to the value of n, and so on.</p>
+<pre id="338d"><code class="language-ruby"><span class="hljs-keyword">class</span> <span class="hljs-title">SApproxADConverter</span>():
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title">__init__</span>(<span class="hljs-params"><span class="hljs-variable">self</span>, n_bits, ref_voltage</span>):
+&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;
+        <span class="hljs-variable">self</span>.n_bits = n_bits
+        <span class="hljs-variable">self</span>.bit_array = np.zeros(n_bits)
+        <span class="hljs-variable">self</span>.ref_voltage = ref_voltage</code></pre>
+<p id="6ffb">Since the logic needs it, implement a rudimentary digital to analog conversion function as follows:</p>
+<pre id="d1f5"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">digital_to_analog</span>(<span class="hljs-params">self</span>):
+
+        <span class="hljs-comment"># convert the given bit array into an analog voltage</span>
+        voltage = <span class="hljs-number">0</span>
+
+        <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(self.n_bits):
+            voltage += self.bit_array[i] * <span class="hljs-number">2</span>**i
+&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;
+        <span class="hljs-keyword">return</span> voltage</code></pre>
+<p id="d38c">Next, implement the actual ADC conversion logic we just discussed above:</p>
+<pre id="7877"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title">convert</span>(<span class="hljs-params">self</span>):
+
+        <span class="hljs-comment"># check all bits</span>
+        <span class="hljs-keyword">for</span> i <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(self.n_bits-<span class="hljs-number">1</span>, -<span class="hljs-number">1</span>, -<span class="hljs-number">1</span>):
+
+            <span class="hljs-comment"># start from the most significant bit</span>
+
+            <span class="hljs-comment"># set bit equal to 1</span>
+            self.bit_array[i] = <span class="hljs-number">1</span>
+
+            <span class="hljs-comment"># compute voltage</span>
+            voltage = self.digital_to_analog()
+
+            <span class="hljs-comment"># check whether it is grea5ter than the reference voltage</span>
+            <span class="hljs-keyword">if</span> voltage &gt; self.ref_voltage:
+                self.bit_array[i] = <span class="hljs-number">0</span>
+&#32;&#32;&#32;&#32;&#32;&#32;&#32;&#32;
+        <span class="hljs-keyword">return</span> self.bit_array</code></pre>
+<h3 id="9268">Step 2: Declare some necessary variables</h3>
+<p id="f224">Time to test if our implementation works: declare some variables which we will be using to store converted values, or generate random reference values to provide as input:</p>
+<pre id="feaa"><code class="language-ini"><span class="hljs-comment"># test the class with an example</span>
+
+<span class="hljs-attr">n</span> = <span class="hljs-number">3</span>         <span class="hljs-comment"># number of bits in the converter</span>
+<span class="hljs-attr">readings</span> = <span class="hljs-number">10</span> <span class="hljs-comment"># number of reference voltage readings you want to test</span>
+<span class="hljs-attr">refv</span> = <span class="hljs-number">5</span>      <span class="hljs-comment"># to make sure the voltages fall in the range between [0, 5V]</span>
+
+<span class="hljs-comment"># reference voltage</span>
+<span class="hljs-attr">xaxis</span> = np.arange(readings)
+<span class="hljs-attr">ref_voltage</span> = np.random.rand(readings) * refv
+<span class="hljs-attr">converted_voltage</span> = np.zeros(readings)
+<span class="hljs-attr">counter</span> = <span class="hljs-number">0</span></code></pre>
+<h3 id="2d58">Step 3: Simulate the A2D conversion</h3>
+<pre id="bd1f"><code class="language-perl"><span class="hljs-keyword">for</span> <span class="hljs-keyword">each</span> in ref_voltage:
+    <span class="hljs-comment"># create an instance of the class</span>
+    converter = SApproxADConverter(n, <span class="hljs-keyword">each</span>)
+&#32;&#32;&#32;&#32;
+    <span class="hljs-comment"># perform the conversion &amp; store the converted voltage</span>
+    store_var = converter.convert()
+
+    <span class="hljs-comment"># convert bit array to analog voltage</span>
+    converted_voltage[counter] = converter.digital_to_analog()
+
+    counter += <span class="hljs-number">1</span></code></pre>
+<h3 id="135c">Step 4: Plot and Check results</h3>
+<pre id="1d8f"><code class="language-bash"><span class="hljs-comment"># plot</span>
+plt.scatter(xaxis, ref_voltage, label=<span class="hljs-string">'Reference Voltage'</span>)
+plt.scatter(xaxis, converted_voltage, label=<span class="hljs-string">'Converted Voltage'</span>)
+plt.vlines(xaxis, ref_voltage, converted_voltage, color=<span class="hljs-string">'gray'</span>, linestyle=<span class="hljs-string">'dashed'</span>)
+plt.xlabel(<span class="hljs-string">'Readings'</span>)
+plt.ylabel(<span class="hljs-string">'Voltage'</span>)
+plt.title(<span class="hljs-string">'Succesive Approximation AD Converter'</span>)
+plt.legend()
+plt.show()</code></pre>
+<figure id="b8ac"><img alt="Figure 2 from ADC: 4 steps to Analog-to-Digital converters in Python!" decoding="async" height="480" loading="lazy" src="/assets/posts/5081e329f9553788.png" width="640"/></figure>
+<p id="64ad">Now, you might see a discrepancy in the reference voltage and the converted voltage, which is because of the quantization error: because the number of bits can only represent up to a small interval of voltages, there are precision errors, where the reference voltages are “rounded-off” (well, not literally, but it will take me another article, to explain what is Quantization error: Why don’t you Google it and find out? :P).</p>
+<p id="9b1c">Well that was it, we have built and programmed a successive approximation based analog-to-digital converter of our own! Hope it was a great read, and stay tuned with my stories! Give it a clap if you liked the story, and let me know more about it in the feedback section! Sayonara till then!</p>

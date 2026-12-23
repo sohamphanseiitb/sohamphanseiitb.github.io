@@ -7,54 +7,37 @@
     <meta name="description" content="{{ page.excerpt | default: site.description | strip_html | normalize_whitespace | escape }}">
     <link rel="canonical" href="{{ page.url | absolute_url }}">
     <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+    {% feed_meta %}
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <header class="topbar">
+    <header class="site-header">
       <a class="wordmark" href="{{ '/' | relative_url }}">
-        <span class="wordmark-icon" aria-hidden="true">›_</span>
-        {{ site.title }}
+        {{ site.title }}<span aria-hidden="true">.</span>
       </a>
-      <div class="topbar-path"><span aria-hidden="true">~/</span> {{ page.title | default: 'Overview' }}</div>
-      <a class="topbar-resume" href="{{ site.resume | relative_url }}">Résumé <span aria-hidden="true">↗</span></a>
+      <nav aria-label="Main navigation">
+        <ul class="nav-list">
+          {% for item in site.data.navigation.main %}
+            <li>
+              <a href="{{ item.url | relative_url }}"{% if page.url == item.url or page.section == item.section %} aria-current="{% if page.url == item.url %}page{% else %}location{% endif %}"{% endif %}>{{ item.title }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </nav>
     </header>
 
-    <div class="workspace">
-      <aside class="sidebar">
-        <nav aria-label="Main navigation">
-          <p class="nav-label">Workspace</p>
-          <ul class="nav-list">
-            {% for item in site.data.navigation.main %}
-              <li>
-                <a href="{{ item.url | relative_url }}"{% if page.url == item.url %} aria-current="page"{% endif %}>
-                  <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>{{ item.title }}
-                </a>
-              </li>
-            {% endfor %}
-          </ul>
-        </nav>
-        <div class="sidebar-links">
-          <p class="nav-label">Elsewhere</p>
-          <ul class="nav-list">
-            {% for item in site.author.links %}
-              <li><a href="{{ item.url }}">{{ item.label }}<span class="external-arrow" aria-hidden="true">↗</span></a></li>
-            {% endfor %}
-          </ul>
+    <main class="main-content{% if page.wide %} main-wide{% endif %}" id="main" tabindex="-1">
+      {{ content }}
+      <footer class="site-footer">
+        <a class="footer-name" href="{{ '/' | relative_url }}">{{ site.title }}</a>
+        <div class="footer-links">
+          {% for item in site.author.links %}
+            <a href="{{ item.url }}">{{ item.label }} <span aria-hidden="true">↗</span></a>
+          {% endfor %}
+          <a href="mailto:{{ site.author.email }}">Email</a>
+          <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
         </div>
-      </aside>
-
-      <main class="main-content" id="main" tabindex="-1">
-        {{ content }}
-        <footer class="site-footer">
-          <span>{{ site.title }}</span>
-          <div class="mobile-social">
-            {% for item in site.author.links %}
-              <a href="{{ item.url }}">{{ item.label }} <span aria-hidden="true">↗</span></a>
-            {% endfor %}
-          </div>
-          <a href="mailto:{{ site.author.email }}">Get in touch <span aria-hidden="true">↗</span></a>
-        </footer>
-      </main>
-    </div>
+      </footer>
+    </main>
   </body>
 </html>

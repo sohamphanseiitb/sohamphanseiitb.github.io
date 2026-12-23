@@ -1,0 +1,186 @@
+---
+title: 'The Algorithms that Unlock Bayesian Inference: Part 3: Delayed Rejection Adaptive Metropolis'
+topic: Bayesian Inference
+summary: Delayed rejection gives an MCMC sampler another chance to accept a proposal. This article combines it with
+  adaptive Metropolis sampling and walks through the resulting algorithm in Python.
+excerpt: Delayed rejection gives an MCMC sampler another chance to accept a proposal. This article combines it with
+  adaptive Metropolis sampling and walks through the resulting algorithm in Python.
+reading_time: 8
+medium_url: https://medium.com/@soham.phanse/the-algorithms-that-unlock-bayesian-inference-part-3-delayed-rejection-adaptive-metropolis-0c8e9ab35b25
+medium_id: 0c8e9ab35b25
+render_with_liquid: false
+permalink: /posts/delayed-rejection-adaptive-metropolis/
+---
+
+<figure id="4ead"><img alt="" decoding="async" height="1084" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*ypeYFJ47odj1rp0rdByUZQ.png" width="1659"/><figcaption>Bayesian Inference: Prior uncertainty resolved using data into Posterior Knowledge; Created by Gemini 3</figcaption></figure>
+<p id="7896">In the ongoing series on Bayesian inference algorithms, we will take a look at the final variant of the Metropolis Algorithms — known as the delayed rejection. In this story, we will combine 2 variants, Delayed Rejection and Adaptive Metropolis algorithms — which might provide better performance over the normal variants (in the Peskun [See: Peskun, P.H. (1973) Optimum Monte Carlo sampling using Markov chains, Biometrika, 60, 607–612.] sense).</p>
+<p id="c8f3">A great resource for studying this algorithm in further depth is <a href="https://www.dss.uniroma1.it/RePec/mtn/articoli/2001-LIX-3_4-16.pdf">Mira, 2001 etal</a>. The present story is inspired and derived from this key paper, and from the course notes on State Estimation from Prof. Alex Gorodetsky, which I attended in the Fall of 2024 at the University of Michigan Ann Arbor.</p>
+<h3 id="9633">Delayed Rejection</h3>
+<p id="56eb">Let’s get started. We have explained Metropolis algorithms in depth in previous articles, hence we will get into technical stuff, right away.</p>
+<p id="6e93">First of all, let’s discuss why do we even need Delayed Rejection. In the Metropolis Hastings algorithm, when a candidate is rejected, i.e., when a Markov chain stays at the same position over multiple time steps, the estimates becomes less efficient. More intuitively, by staying at the same position, we fail to explore the state space and increase the auto-correlation among the estimates generated along the chain.</p>
+<p id="940e">Hence, by reducing the number of rejected candidates, delayed rejection provides a way to improve the state-space exploration along the chain.</p>
+<h3 id="8a2c">How does this work?</h3>
+<p id="b8ad">Whenever a candidate is rejected, instead of advancing time, as what happens in the regular Metropolis variant, we propose a new candidate (we try and avoid the rejection as far as possible). We then compute the acceptance probability of this candidate, and if it is rejected, we can retain the starting position or move on to a third stage and so on.</p>
+<p id="05f7">Another important advantage the delayed rejection offers is that it allows the proposal to be dependent on the rejected samples as wel. Hence we can tune the proposal locally and perform adjustments by considering whether or not we want to include rejected candidates.</p>
+<hr/>
+<h3 id="9517">The Math</h3>
+<p id="24e5">Let’s get into gory details of how delayed rejection works. Recall how the base variant of the Metropolis Algorithm works. We start with a proposal distribution, then propose a candidate, compute acceptance probability, and decide whether to add it to the Markov Chain.</p>
+<figure id="5233"><img alt="" decoding="async" height="124" loading="lazy" src="/assets/posts/b56f6a4ef221f599.png" width="700"/><figcaption>Acceptance Probability</figcaption></figure>
+<figure id="ef3b"><img alt="" decoding="async" height="128" loading="lazy" src="/assets/posts/2693ed3777b5f3fc.png" width="700"/><figcaption>Metropolis-Hastings decision making</figcaption></figure>
+<p id="0800">Here, <em>x_n </em>is the current state of the Markov chain, <em>x*</em> is the next proposed candidate, <em>q </em>is the proposal, <em>p</em> is the target probability distribution, and <em>u</em> is a uniform random variable between <em>(0, 1)</em>.</p>
+<p id="e658">Let’s refactor the above expression to make it concise:</p>
+<figure id="ae22"><img alt="" decoding="async" height="65" loading="lazy" src="/assets/posts/ce68221f9cbaf0ad.png" width="479"/><figcaption>Refactoring acceptance probability</figcaption></figure>
+<p id="f287">Here, alpha is the OR between 1 and the N1/D1 quotient. If N1 &lt; D1, then the candidate will be rejected. If the new candidate is rejected, delayed rejection propounds proposing a new candidate. Let’s use Bayes’ rule to compute the probability,</p>
+<figure id="b5cb"><img alt="" decoding="async" height="61" loading="lazy" src="/assets/posts/73d39f419489b981.png" width="800"/><figcaption>Acceptance probability after rejecting y1</figcaption></figure>
+<p id="8ba0">Here, <em>y_2</em> is the next proposed candidate after <em>y_1</em> is rejected. Now, if the second stage is reached, it means that N1 &lt; D1. Substituting this in the expression above,</p>
+<figure id="832b"><img alt="" decoding="async" height="46" loading="lazy" src="/assets/posts/8f6ff63dffc3f8f6.png" width="800"/><figcaption>Simplifying the acceptance probability</figcaption></figure>
+<p id="0046">The second-stage acceptance<em> alpha_2(x, y_1, y_2)</em> is designed to satisfy <strong>detailed balance</strong>. This ensures that the chain remains reversible even when the proposal depends on the rejected sample <em>y_1</em>. The delaying rejection algorithm iterations can be conducted till <em>i </em>times, where <em>i</em> is a parameter which can be tuned. Hence, considering hypothetically, if the proposed candidate is rejected for <em>i-1</em> consecutive times, and then accepted at the <em>ith</em> time, the acceptance probability should look as follows:</p>
+<figure id="c42b"><img alt="" decoding="async" height="63" loading="lazy" src="/assets/posts/c07681ed4f229e4f.png" width="789"/><figcaption>Acceptance probability at the ith iteration</figcaption></figure>
+<p id="8882">I know the math is quite heavy, and I will leave out the more mathy stuff of proving that this chain is indeed Markovian and some other properties such as ergodicity. I would highly recommend the papers I have put up at the beginning of this story, since they do a fantastic job of explaining these concepts in a lucid way.</p>
+<p id="1151">In this story, we will instead look at implementing the code to a Delayed Rejection Adaptive Metropolis variant, and seeing how it performs on the Banana distribution.</p>
+<h3 id="db11">The Code</h3>
+<p id="7c78">I would urge the reader to refer my stories to look at implementations of base/adaptive variants and boilerplate code.</p>
+<blockquote id="7c57">Caution! This is not optimized code. My intent here is not to present good coding skills, but present mathematical concepts and physics and hands on examples in simple code.</blockquote>
+<pre id="f17e"><code class="language-python"><span class="hljs-string">"""
+Inputs:
+-------
+initial_val: initial value of the chain, a 2D vector
+proposal_covar: initial proposal covariance, a 2x2 matrix
+k: number of iterations to run the chain for
+burnpercent: percentage of samples to discard from the start of the chain as burn-in
+target_density: a function which takes in a 2D vector and returns the target density at that point
+t0: percentage of iterations after which to start adapting the proposal covariance
+gamma: scaling factor to scale down the covariance matrix for level 2 proposal
+epsilon: a small positive constant to add to the diagonal of the covariance matrix for numerical stability
+
+Process:
+--------
+Runs the delayed rejection adaptive MH simulation algorithm for k iterations
+the first t0 iterations are run with initial guess covariance
+The next iterations are run with the adaptive covariance formula and delayed rejection mechanism
+
+Outputs:
+--------
+samples: the samples generated by the chain after discarding burn-in samples, a 2D array of shape (num_samples, 2)
+accepted: the number of accepted samples in the chain
+rejected: the number of rejected samples in the chain
+
+"""</span>
+
+<span class="hljs-keyword">def</span> <span class="hljs-title">Delayed_Rejection_Adaptive_Metropolis</span>(<span class="hljs-params">initial_val: np.ndarray,&#32;
+                                          proposal_covar: np.ndarray,&#32;
+                                          k: <span class="hljs-built_in">int</span>,&#32;
+                                          burnpercent: <span class="hljs-built_in">float</span>,&#32;
+                                          target_density: <span class="hljs-built_in">callable</span>,&#32;
+                                          t0: <span class="hljs-built_in">int</span>,&#32;
+                                          gamma: <span class="hljs-built_in">float</span>,&#32;
+                                          epsilon: <span class="hljs-built_in">float</span></span>):
+
+    <span class="hljs-comment"># define variables which count the number of accepted and rejected samples</span>
+    accepted, rejected = <span class="hljs-number">0</span>, <span class="hljs-number">0</span>
+
+    <span class="hljs-comment"># define a holding array for samples, and initialize with the initial value</span>
+    samples = np.zeros((k, <span class="hljs-number">2</span>))
+    samples[<span class="hljs-number">0</span>] = initial_val
+
+    <span class="hljs-comment"># define burn index: how many samples to discard from the start of the chain</span>
+    burn = <span class="hljs-built_in">int</span>(burnpercent * k/<span class="hljs-number">100</span>)
+
+    <span class="hljs-comment"># start the sampling loop</span>
+    <span class="hljs-keyword">for</span> j <span class="hljs-keyword">in</span> tqdm(<span class="hljs-built_in">range</span>(k-<span class="hljs-number">1</span>)):
+
+        <span class="hljs-comment"># high level proposal workflow</span>
+
+        <span class="hljs-comment"># generate next sample from the proposal</span>
+        next_sample = stats.multivariate_normal.rvs(mean=samples[j], cov=proposal_covar)
+
+        <span class="hljs-comment"># compute the target density ratio i.e p(next_sample)/p(current_sample)</span>
+        target_ratio = target_density(next_sample)/target_density(samples[j])
+
+        <span class="hljs-comment"># compute the proposal density ratio i.e q1(next_sample | current_sample)/q(current_sample | next_sample)</span>
+        proposal_next_given_curr = stats.multivariate_normal.pdf(next_sample, mean=samples[j], cov=proposal_covar)
+        proposal_curr_given_next = stats.multivariate_normal.pdf(samples[j], mean=next_sample, cov=proposal_covar)
+        proposal_ratio = proposal_next_given_curr/proposal_curr_given_next
+
+        <span class="hljs-comment"># compute alpha: acceptance probability</span>
+        alpha = <span class="hljs-built_in">min</span>(<span class="hljs-number">1</span>, target_ratio * proposal_ratio)
+
+        <span class="hljs-comment"># accept candidate, i.e store curr = cand with probability alpha</span>
+        <span class="hljs-keyword">if</span> np.random.uniform() &lt; alpha:
+
+          <span class="hljs-comment"># if accepted update the curent_state</span>
+          samples[j+<span class="hljs-number">1</span>] = next_sample
+
+          accepted += <span class="hljs-number">1</span>
+
+          <span class="hljs-comment"># invoke adaptive algorithm</span>
+          <span class="hljs-comment"># define parameters for Adaptive Metropolis</span>
+          d = <span class="hljs-number">2</span> <span class="hljs-comment"># dimension of the random variable</span>
+          sd = (<span class="hljs-number">2.4</span>**<span class="hljs-number">2</span>)/d
+          Id = np.eye(d)
+
+          <span class="hljs-comment"># update covariance matrix</span>
+          <span class="hljs-string">"""
+          Standard DRAM often uses a recursive formula
+          for the covariance update (like the one by Haario et al., 2001)
+          to avoid O(k^2) complexity from re-calculating np.cov at every step.
+          """</span>
+          am_proposal_covar = sd * np.cov(np.array(samples[:j+<span class="hljs-number">1</span>]).T) + sd * epsilon * Id
+          proposal_covar = am_proposal_covar
+
+        <span class="hljs-keyword">else</span>:
+
+          <span class="hljs-comment"># candidate at level 1 is rejected, go to level 2 proposal</span>
+
+          <span class="hljs-comment"># create a new proposal with covariance scaled down with gamma</span>
+          l2_proposal_covar = gamma * proposal_covar
+
+          <span class="hljs-comment"># generate next sample from the l2_proposal</span>
+          l2_next_sample = stats.multivariate_normal.rvs(mean=samples[j], cov=l2_proposal_covar)
+
+          <span class="hljs-comment"># compute the target density ratio i.e p(next_sample)/p(current_sample)</span>
+          l2_target_ratio = target_density(l2_next_sample)/target_density(samples[j])
+
+          <span class="hljs-comment"># compute the new proposal density ratio i.e q2(l2_next_sample | current_sample)/q(current_sample | l2_next_sample)</span>
+          l2_proposal_next_given_curr = stats.multivariate_normal.pdf(l2_next_sample, mean=samples[j], cov=l2_proposal_covar)
+          l2_proposal_curr_given_next = stats.multivariate_normal.pdf(samples[j], mean=l2_next_sample, cov=l2_proposal_covar)
+          l2_proposal_ratio = l2_proposal_next_given_curr/l2_proposal_curr_given_next
+
+          <span class="hljs-comment"># compute alpha</span>
+          l2_alpha = <span class="hljs-built_in">min</span>(<span class="hljs-number">1</span>, l2_target_ratio * l2_proposal_ratio)
+
+          <span class="hljs-keyword">if</span> np.random.uniform() &lt; l2_alpha:
+            <span class="hljs-comment"># accept the next sample, add it to samples</span>
+            samples[j+<span class="hljs-number">1</span>] = l2_next_sample
+            accepted += <span class="hljs-number">1</span>
+          <span class="hljs-keyword">else</span>:
+            <span class="hljs-comment"># reject the next sample, add current sample to samples again</span>
+            samples[j+<span class="hljs-number">1</span>] = samples[j]
+            rejected += <span class="hljs-number">1</span>
+
+    <span class="hljs-comment"># return the samples after burn-in</span>
+    samples = np.array(samples)
+    <span class="hljs-keyword">return</span> samples[burn:], accepted, rejected</code></pre>
+<pre id="fdaa"><code class="language-csharp">DRAM_MH_chain, \
+DRAM_MH_accepted, \
+DRAM_MH_rejected = Delayed_Rejection_Adaptive_Metropolis(
+                  [<span class="hljs-meta">0.3, 0.3</span>],&#32;
+                  np.eye(<span class="hljs-number">2</span>),&#32;
+                  <span class="hljs-number">10000</span>,&#32;
+                  <span class="hljs-number">20</span>,&#32;
+                  target_banana,&#32;
+                  <span class="hljs-number">30</span>,&#32;
+                  <span class="hljs-number">0.5</span>,&#32;
+                  <span class="hljs-number">0.1</span>)</code></pre>
+<pre id="7fc7"><code class="language-bash"><span class="hljs-comment"># plot a 2D histogram of MH_chain, add titles, colorbars, also plot the known posterior, overlay on top of each other</span>
+fig, ax = plt.subplots(figsize=(10, 10))
+ax.hist2d(DRAM_MH_chain[:, 0], DRAM_MH_chain[:, 1], bins=100, cmap=<span class="hljs-string">'Blues'</span>)
+ax.set_title(<span class="hljs-string">'Delayed Rejection Adaptive Metropolis Hastings Chain'</span>)
+ax.set_xlabel(<span class="hljs-string">'x1'</span>)
+ax.set_ylabel(<span class="hljs-string">'x2'</span>)
+plt.show()</code></pre>
+<figure id="e61a"><img alt="" decoding="async" height="855" loading="lazy" src="https://cdn-images-1.medium.com/max/800/1*QAees1VkaWTpAzjNzf_HKw.png" width="853"/><figcaption>Estimated Banana Distribution using Delayed Rejection Adaptive Metropolis Hastings</figcaption></figure>
+<hr/>
+<p id="29ce">Alright! That was all in this story — we will further explore the Metropolis Hastings family of algorithms. We have Delayed Rejection — another variant of the MH family, and a combined variant where Delayed Rejection is coupled with adaptation. I know this is a bit difficult and daunting, but I will try my best to explain stuff to the best of my ability.</p>
+<blockquote id="f724"><em>If this technical deep-dive helped you solve a problem, consider supporting my work via </em><a href="http://paypal.me/SohamPhanse"><em>Paypal</em></a><em>. It helps me keep these guides ad-free!</em></blockquote>
+<p id="6ae5">If you did, show some love — hit the clap button and subscribe to my profile and email notifications for more deep dives into math, code, and nature. Until next time, take care!</p>

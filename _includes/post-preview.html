@@ -1,0 +1,13 @@
+{% assign destination = include.post.url | relative_url %}
+<li class="post-preview">
+  <article>
+    <div class="post-metadata">
+      <a href="{{ '/topics/' | relative_url }}#{{ include.post.topic | slugify }}">{{ include.post.topic }}</a>
+      <time datetime="{{ include.post.date | date_to_xmlschema }}">{{ include.post.date | date: "%B %-d, %Y" }}</time>
+      {% if include.post.reading_time %}<span>{{ include.post.reading_time }} min read</span>{% endif %}
+    </div>
+    <h3><a href="{{ destination | escape }}">{{ include.post.title | escape }}</a></h3>
+    <p>{{ include.post.summary | escape }}</p>
+    <a class="post-read-link" href="{{ destination | escape }}" aria-label="Read {{ include.post.title | escape }}">Read article <span aria-hidden="true">→</span></a>
+  </article>
+</li>

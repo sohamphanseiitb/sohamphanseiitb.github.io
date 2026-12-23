@@ -1,0 +1,29 @@
+---
+layout: default
+---
+<article class="post">
+  <header class="post-header">
+    <a class="text-link" href="{{ '/publications/' | relative_url }}"><span aria-hidden="true">←</span> Archive</a>
+    <h1>{{ page.title | escape }}</h1>
+    <div class="post-metadata">
+      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%B %-d, %Y" }}</time>
+      <span>{{ site.author.name }}</span>
+      <a href="{{ '/topics/' | relative_url }}#{{ page.topic | slugify }}">{{ page.topic | escape }}</a>
+      {% assign word_count = content | strip_html | number_of_words %}
+      {% assign reading_time = word_count | plus: 219 | divided_by: 220 | at_least: 1 %}
+      <span>{{ page.reading_time | default: reading_time }} min read</span>
+    </div>
+    {% if page.medium_url %}
+      <p class="post-origin"><a href="{{ page.medium_url | escape }}">Original Medium story <span aria-hidden="true">↗</span></a></p>
+    {% endif %}
+  </header>
+
+  <nav class="post-toc" aria-label="Table of contents" hidden>
+    <h2>Contents</h2>
+    <ol></ol>
+  </nav>
+  <div class="post-body" id="article-content">
+    {{ content }}
+  </div>
+  <script src="{{ '/assets/js/post.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+</article>
